@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { PlanBadge, PostVisual, RepostButton } from "@/components/PostCard";
 import Avatar from "@/components/Avatar";
+import { AFFILIATE_LINKS_ENABLED } from "@/lib/features";
 
 function purchaseLinks(maker: string, name: string) {
   const q = encodeURIComponent(`${maker} ${name}`);
@@ -104,9 +105,11 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
           {post.tools.length > 0 && (
             <>
               <h2 style={{ fontSize: 15, margin: "22px 0 4px" }}>
-                この工具箱の工具<span className="pr-tag">PR</span>
+                この工具箱の工具{AFFILIATE_LINKS_ENABLED && <span className="pr-tag">PR</span>}
               </h2>
-              <p className="muted">購入リンクはMiMのアフィリエイトリンクです。</p>
+              {AFFILIATE_LINKS_ENABLED && (
+                <p className="muted">購入リンクはMiMのアフィリエイトリンクです。</p>
+              )}
               {post.tools.map((t) => {
                 const links = purchaseLinks(t.maker, t.name);
                 return (
@@ -114,14 +117,16 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
                     <span>
                       {t.maker} {t.name}
                     </span>
-                    <span style={{ display: "flex", gap: 12, fontSize: 13 }}>
-                      <a href={links.amazon} target="_blank" rel="noopener noreferrer sponsored">
-                        Amazon
-                      </a>
-                      <a href={links.rakuten} target="_blank" rel="noopener noreferrer sponsored">
-                        楽天
-                      </a>
-                    </span>
+                    {AFFILIATE_LINKS_ENABLED && (
+                      <span style={{ display: "flex", gap: 12, fontSize: 13 }}>
+                        <a href={links.amazon} target="_blank" rel="noopener noreferrer sponsored">
+                          Amazon
+                        </a>
+                        <a href={links.rakuten} target="_blank" rel="noopener noreferrer sponsored">
+                          楽天
+                        </a>
+                      </span>
+                    )}
                   </div>
                 );
               })}

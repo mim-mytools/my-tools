@@ -141,8 +141,8 @@ export default function NewPostPage() {
         ))}
       </select>
 
-      <h2>工具タグ（購入リンクが自動で付きます）</h2>
-      <p className="muted">タグ付けした工具には、MiMのアフィリエイト購入リンク（PR表記）が自動生成されます。URLの直接入力はできません。</p>
+      <h2>工具タグ</h2>
+      <p className="muted">工具のメーカー・型番をタグ付けすると、投稿に表示されます。</p>
       {tools.map((t, i) => (
         <div key={i} style={{ display: "flex", gap: 8, marginTop: 10 }}>
           <select
