@@ -61,6 +61,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [votedEntryIds, setVoted] = useState<Set<string>>(new Set());
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
 
+  const persist = useCallback(
+    (patch: Record<string, unknown>) => {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        const d = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(LS_KEY, JSON.stringify({ ...d, ...patch }));
+      } catch {
+        /* ignore */
+      }
+    },
+    []
+  );
+
   // デモ状態の復元（Supabase未接続時の確認用）
   useEffect(() => {
     try {
@@ -76,6 +89,63 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
+  }, []);
+
+  // Supabaseセッションからログイン中ユーザーを復元し、profilesの最新値
+  // （plan/badges/is_admin/avatar_url等）をmeに反映する。
+  // localStorageのmeは古い場合があるため、DBの値を正とする。
+  useEffect(() => {
+    if (!supabase) return;
+    const sb = supabase;
+    let cancelled = false;
+
+    const syncMe = async (userId: string | null) => {
+      if (cancelled) return;
+      if (!userId) {
+        // セッションが無ければログイン状態ではない（古いlocalStorageのmeを消す）
+        setMeState(null);
+        persist({ me: null });
+        return;
+      }
+      const { data: prof } = await sb
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .maybeSingle();
+      if (cancelled) return;
+      setMeState((prev) => {
+        const base: Profile =
+          prev && prev.id === userId
+            ? prev
+            : { id: userId, name: "ユーザー", job: "", bio: "", plan: "free", badges: [] };
+        const next: Profile = prof
+          ? {
+              ...base,
+              name: String(prof.name ?? base.name),
+              job: String(prof.job ?? base.job),
+              bio: String(prof.bio ?? base.bio),
+              plan: (prof.plan as Profile["plan"]) ?? base.plan,
+              badges: (prof.badges as string[]) ?? base.badges,
+              avatarUrl: prof.avatar_url ? String(prof.avatar_url) : undefined,
+              isAdmin: prof.is_admin === true,
+              createdAt: prof.created_at ? String(prof.created_at) : base.createdAt,
+            }
+          : { ...base, isAdmin: false };
+        persist({ me: next });
+        return next;
+      });
+    };
+
+    void sb.auth.getSession().then(({ data }) => syncMe(data.session?.user?.id ?? null));
+    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
+      void syncMe(session?.user?.id ?? null);
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+    // persistは安定したuseCallback
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Supabase接続時は実データを読み込む（失敗時はサンプルのまま）
@@ -94,13 +164,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (!prev) return prev;
             const mine = profs.find((r: Record<string, unknown>) => String(r.id) === prev.id);
             if (!mine) return prev;
-            return {
+            const next: Profile = {
               ...prev,
+              name: String(mine.name ?? prev.name),
+              job: String(mine.job ?? prev.job),
+              bio: String(mine.bio ?? prev.bio),
               plan: (mine.plan as Profile["plan"]) ?? prev.plan,
               badges: (mine.badges as string[]) ?? prev.badges,
+              avatarUrl: mine.avatar_url ? String(mine.avatar_url) : undefined,
               isAdmin: mine.is_admin === true,
               createdAt: mine.created_at ? String(mine.created_at) : prev.createdAt,
             };
+            persist({ me: next });
+            return next;
           });
           setProfiles((prev) => [
             ...profs.map((r: Record<string, unknown>) => ({
@@ -147,19 +223,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     })();
   }, []);
-
-  const persist = useCallback(
-    (patch: Record<string, unknown>) => {
-      try {
-        const raw = localStorage.getItem(LS_KEY);
-        const d = raw ? JSON.parse(raw) : {};
-        localStorage.setItem(LS_KEY, JSON.stringify({ ...d, ...patch }));
-      } catch {
-        /* ignore */
-      }
-    },
-    []
-  );
 
   const setMe = useCallback(
     (p: Profile | null) => {
