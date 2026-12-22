@@ -13,7 +13,7 @@ export const SAMPLE_POSTS: Post[] = [
     title: "10年かけて揃えた1段目",
     description: "ラチェットは全部Snap-on。毎日触るものだから、握った瞬間の感触で選びました。ソケットは使用頻度順に並べ替え済み。",
     boxMaker: "Snap-on", boxModel: "KRA-4107", job: "自動車整備士",
-    images: [], hue: 355,
+    images: ["/sample/sample-post-1.webp"], hue: 355,
     tools: [
       { maker: "Snap-on", name: "F80 ラチェット" },
       { maker: "Snap-on", name: "ソケットセット 3/8" },
@@ -26,7 +26,7 @@ export const SAMPLE_POSTS: Post[] = [
     title: "KTCで統一した収納美",
     description: "トレイ収納で一目で欠品が分かるように。点検のたびに数える手間が消えました。",
     boxMaker: "KTC", boxModel: "EKW-1005", job: "自動車整備士",
-    images: [], hue: 210,
+    images: ["/sample/sample-post-2.webp"], hue: 210,
     tools: [
       { maker: "KTC", name: "nepros ラチェット" },
       { maker: "KTC", name: "コンビネーションレンチセット" },
@@ -38,7 +38,7 @@ export const SAMPLE_POSTS: Post[] = [
     title: "二輪整備の相棒たち",
     description: "トルクレンチは校正済みを2本。締め付けトルクの管理が命なので、ここだけは妥協しません。",
     boxMaker: "TONE", boxModel: "WS207", job: "バイク整備士",
-    images: [], hue: 150,
+    images: ["/sample/sample-post-3.webp"], hue: 150,
     tools: [
       { maker: "TONE", name: "トルクレンチ T4MN100" },
       { maker: "KNIPEX", name: "プライヤーレンチ 180mm" },
@@ -50,7 +50,7 @@ export const SAMPLE_POSTS: Post[] = [
     title: "現場持ち出しセット",
     description: "腰道具と工具箱の二段構え。Weraのドライバーはグリップが手に吸い付く感じが最高。",
     boxMaker: "ベッセル", boxModel: "ツールバッグ", job: "電工",
-    images: [], hue: 35,
+    images: ["/sample/sample-post-4.webp"], hue: 35,
     tools: [
       { maker: "Wera", name: "Kraftform ドライバーセット" },
       { maker: "ベッセル", name: "電工ドライバー" },
@@ -62,7 +62,7 @@ export const SAMPLE_POSTS: Post[] = [
     title: "ワンオフの自作工具",
     description: "狭い場所のボルト用に切って曲げた一本。市販品にないから作るしかなかった。こういうのが一番愛着わく。",
     boxMaker: "Snap-on", boxModel: "KRA-4107", job: "自動車整備士",
-    images: [], hue: 270,
+    images: ["/sample/sample-post-5.webp"], hue: 270,
     tools: [{ maker: "自作", name: "オフセットレンチ改" }],
     likeCount: 201, commentCount: 0, createdAt: "2026-12-19T20:00:00+09:00", isSample: true,
   },
@@ -71,7 +71,7 @@ export const SAMPLE_POSTS: Post[] = [
     title: "引き出し全部見せます",
     description: "上から順に使用頻度順。下段はエアツールと特殊工具。年に1回全部出して棚卸ししてます。",
     boxMaker: "KTC", boxModel: "EKW-1005", job: "自動車整備士",
-    images: [], hue: 190,
+    images: ["/sample/sample-post-6.webp"], hue: 190,
     tools: [
       { maker: "KTC", name: "エアインパクトレンチ" },
       { maker: "TONE", name: "首振りラチェット" },

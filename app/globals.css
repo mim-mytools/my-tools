@@ -56,6 +56,12 @@ label { display: block; font-size: 13px; color: var(--sub); margin: 16px 0 6px; 
 .post-visual .maker { font-size: 26px; font-weight: 800; letter-spacing: .06em; }
 .post-visual .model { font-size: 13px; color: rgba(255,255,255,.75); }
 .post-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.post-img-wrap { position: relative; }
+.sample-img-label {
+  position: absolute; left: 10px; bottom: 10px; z-index: 1;
+  background: rgba(0,0,0,.72); color: #fff; font-size: 12px; font-weight: 700;
+  padding: 4px 10px; border-radius: 999px; letter-spacing: .03em;
+}
 .author-row { display: flex; align-items: center; gap: 10px; }
 .avatar {
   width: 38px; height: 38px; border-radius: 50%; background: var(--accent);

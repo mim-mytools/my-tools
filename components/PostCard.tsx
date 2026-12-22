@@ -10,8 +10,13 @@ import { selectedDisplayBadges } from "@/lib/badges";
 
 export function PostVisual({ post }: { post: Post }) {
   if (post.images.length > 0) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img className="post-img" src={post.images[0]} alt={post.title} />;
+    return (
+      <div className="post-img-wrap">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="post-img" src={post.images[0]} alt={post.title} />
+        {post.isSample && <span className="sample-img-label">※画像はサンプルです</span>}
+      </div>
+    );
   }
   return (
     <div
