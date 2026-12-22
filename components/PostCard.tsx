@@ -32,6 +32,11 @@ export function PlanBadge({ plan, badges }: { plan: string; badges: string[] }) 
       {badges.includes("FOUNDING MEMBER") && (
         <span className="badge gold">FOUNDING MEMBER</span>
       )}
+      {badges
+        .filter((b) => b.startsWith("🏆"))
+        .map((b) => (
+          <span key={b} className="badge gold">{b}</span>
+        ))}
     </>
   );
 }

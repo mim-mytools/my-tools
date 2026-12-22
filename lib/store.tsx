@@ -89,12 +89,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           supabase.from("contests").select("*").order("created_at", { ascending: false }),
         ]);
         if (profs?.length) {
+          // ログイン中ユーザーの管理者フラグ等を最新化（localStorage復元分は古い場合がある）
+          setMeState((prev) => {
+            if (!prev) return prev;
+            const mine = profs.find((r: Record<string, unknown>) => String(r.id) === prev.id);
+            if (!mine) return prev;
+            return {
+              ...prev,
+              plan: (mine.plan as Profile["plan"]) ?? prev.plan,
+              badges: (mine.badges as string[]) ?? prev.badges,
+              isAdmin: mine.is_admin === true,
+              createdAt: mine.created_at ? String(mine.created_at) : prev.createdAt,
+            };
+          });
           setProfiles((prev) => [
             ...profs.map((r: Record<string, unknown>) => ({
               id: String(r.id), name: String(r.name ?? ""), job: String(r.job ?? ""),
               bio: String(r.bio ?? ""), plan: (r.plan as Profile["plan"]) ?? "free",
               badges: (r.badges as string[]) ?? [],
               avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
+              isAdmin: r.is_admin === true,
+              createdAt: r.created_at ? String(r.created_at) : undefined,
             })),
             ...prev.filter((p) => p.isSample),
           ]);

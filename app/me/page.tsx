@@ -160,6 +160,11 @@ export default function MyPage() {
             <Link href="/plans" className="btn sub" style={{ textAlign: "center" }}>
               プランを見る
             </Link>
+            {me.isAdmin && (
+              <Link href="/admin" className="btn sub" style={{ textAlign: "center" }}>
+                管理ページ
+              </Link>
+            )}
             <button
               className="btn sub"
               onClick={async () => {

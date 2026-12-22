@@ -8,7 +8,17 @@ export interface Profile {
   plan: Plan;
   badges: string[];
   avatarUrl?: string;
+  isAdmin?: boolean;
+  createdAt?: string;
   isSample?: boolean;
+}
+
+export interface Report {
+  id: string;
+  postId: string | null;
+  reporterId: string;
+  reason: string;
+  createdAt: string;
 }
 
 export interface ToolTag {

@@ -1,0 +1,479 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useStore } from "@/lib/store";
+import { supabase } from "@/lib/supabase";
+import type { Contest, ContestEntry, Plan, Post, Profile, Report } from "@/lib/types";
+
+const PLAN_LABEL: Record<Plan, string> = { free: "無料", member: "会員", host: "HOST" };
+
+function fmtDate(s?: string) {
+  if (!s) return "-";
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString("ja-JP");
+}
+
+export default function AdminPage() {
+  const store = useStore();
+  const { me, setMe } = store;
+  // Supabase未接続時はサンプルデータで確認できるデモ表示
+  const isAdmin = me?.isAdmin === true || !supabase;
+
+  const [profiles, setProfiles] = useState<Profile[]>(store.profiles);
+  const [posts, setPosts] = useState<Post[]>(store.posts);
+  const [contests, setContests] = useState<Contest[]>(store.contests);
+  const [entries, setEntries] = useState<ContestEntry[]>(store.entries);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [loaded, setLoaded] = useState(!supabase);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  // 公式杯作成フォーム
+  const [cTitle, setCTitle] = useState("");
+  const [cTheme, setCTheme] = useState("");
+  const [cHost, setCHost] = useState("");
+  const [cPrize, setCPrize] = useState("Amazonギフト券 3,000円＋優勝バッジ");
+  const [cDeadline, setCDeadline] = useState("");
+  const [badgeInputs, setBadgeInputs] = useState<Record<string, string>>({});
+
+  const load = useCallback(async () => {
+    if (!supabase) return;
+    try {
+      const [profs, ps, cs, es, vs, rs] = await Promise.all([
+        supabase.from("profiles").select("*").order("created_at", { ascending: true }),
+        supabase.from("posts").select("*").order("created_at", { ascending: false }),
+        supabase.from("contests").select("*").order("created_at", { ascending: false }),
+        supabase.from("contest_entries").select("*"),
+        supabase.from("contest_votes").select("entry_id"),
+        supabase.from("reports").select("*").order("created_at", { ascending: false }),
+      ]);
+      const firstErr = [profs, ps, cs, es, vs, rs].find((r) => r.error)?.error;
+      if (firstErr) throw firstErr;
+      const voteCount = new Map<string, number>();
+      for (const v of vs.data ?? []) voteCount.set(v.entry_id, (voteCount.get(v.entry_id) ?? 0) + 1);
+      setProfiles((profs.data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id), name: String(r.name ?? ""), job: String(r.job ?? ""),
+        bio: String(r.bio ?? ""), plan: (r.plan as Plan) ?? "free",
+        badges: (r.badges as string[]) ?? [],
+        avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
+        isAdmin: r.is_admin === true,
+        createdAt: r.created_at ? String(r.created_at) : undefined,
+      })));
+      setPosts((ps.data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id), authorId: String(r.author_id), title: String(r.title ?? ""),
+        description: String(r.description ?? ""), boxMaker: String(r.box_maker ?? ""),
+        boxModel: String(r.box_model ?? ""), job: String(r.job ?? ""), images: [], hue: 220,
+        tools: (r.tools as Post["tools"]) ?? [],
+        likeCount: Number(r.like_count ?? 0), commentCount: Number(r.comment_count ?? 0),
+        createdAt: String(r.created_at),
+      })));
+      setContests((cs.data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id), title: String(r.title ?? ""), theme: String(r.theme ?? ""),
+        kind: (r.kind as Contest["kind"]) ?? "official",
+        hostName: String(r.host_name ?? ""), hostId: String(r.host_id ?? ""),
+        prize: String(r.prize ?? ""), deadline: String(r.deadline ?? ""),
+        status: (r.status as Contest["status"]) ?? "open",
+      })));
+      setEntries((es.data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id), contestId: String(r.contest_id), postId: String(r.post_id),
+        userId: String(r.user_id), votes: voteCount.get(String(r.id)) ?? 0,
+      })));
+      setReports((rs.data ?? []).map((r: Record<string, unknown>) => ({
+        id: String(r.id), postId: r.post_id ? String(r.post_id) : null,
+        reporterId: String(r.reporter_id), reason: String(r.reason ?? ""),
+        createdAt: String(r.created_at),
+      })));
+    } catch {
+      setError("データの取得に失敗しました。管理者マイグレーション（is_admin）が未適用の可能性があります。");
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAdmin) void load();
+  }, [isAdmin, load]);
+
+  if (!isAdmin) {
+    return (
+      <main className="page">
+        <h1>管理ページ</h1>
+        <div className="empty">
+          管理者専用です。
+          {!me && (
+            <>
+              <br />
+              <Link href="/login" style={{ textDecoration: "underline" }}>ログイン</Link>
+              してください。
+            </>
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  const realProfiles = profiles.filter((p) => !p.isSample);
+  const realPosts = posts.filter((p) => !p.isSample);
+  const stats = [
+    { label: "登録ユーザー", value: realProfiles.length },
+    { label: "投稿", value: realPosts.length },
+    { label: "会員（member+host）", value: realProfiles.filter((p) => p.plan !== "free").length },
+    { label: "開催中グランプリ", value: contests.filter((c) => c.status === "open" && !c.isSample).length },
+    { label: "未対応通報", value: reports.length },
+  ];
+
+  async function run(label: string, fn: () => PromiseLike<{ error: unknown }> | null) {
+    setNotice("");
+    setError("");
+    if (!supabase) {
+      setNotice(`${label}（デモモード：この画面内のみ反映）`);
+      return true;
+    }
+    const res = fn();
+    if (!res) return true;
+    const { error: e } = await res;
+    if (e) {
+      setError(`${label}に失敗しました。権限（is_admin）とマイグレーション適用を確認してください。`);
+      void load();
+      return false;
+    }
+    setNotice(`${label}しました。`);
+    return true;
+  }
+
+  function patchProfile(id: string, patch: Partial<Profile>) {
+    setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    if (me && me.id === id) setMe({ ...me, ...patch });
+  }
+
+  async function createContest() {
+    if (!cTitle.trim()) {
+      setError("大会タイトルを入力してください。");
+      return;
+    }
+    const local: Contest = {
+      id: `local-${Date.now()}`, title: cTitle.trim(), theme: cTheme.trim(),
+      kind: "official", hostName: cHost.trim() || "MiM公式", hostId: me?.id ?? "",
+      prize: cPrize.trim(), deadline: cDeadline, status: "open",
+    };
+    if (supabase) {
+      const { data, error: e } = await supabase
+        .from("contests")
+        .insert({
+          title: local.title, theme: local.theme, kind: "official",
+          host_id: me?.id ?? null, host_name: local.hostName,
+          prize: local.prize, deadline: cDeadline || null, status: "open",
+        })
+        .select("id")
+        .single();
+      if (e) {
+        setError("公式杯の作成に失敗しました。権限（is_admin）とマイグレーション適用を確認してください。");
+        return;
+      }
+      local.id = String(data.id);
+    }
+    setContests((prev) => [local, ...prev]);
+    setCTitle("");
+    setCTheme("");
+    setCHost("");
+    setCDeadline("");
+    setNotice(supabase ? "公式杯を作成しました。" : "公式杯を作成しました（デモモード：この画面内のみ反映）。");
+  }
+
+  async function decideWinner(contest: Contest, entry: ContestEntry) {
+    const badge = `🏆 ${contest.title}`;
+    const winner = profiles.find((p) => p.id === entry.userId);
+    if (!winner) return;
+    if (!confirm(`「${winner.name}」を優勝者に決定し、バッジ「${badge}」を付与しますか？`)) return;
+    const badges = winner.badges.includes(badge) ? winner.badges : [...winner.badges, badge];
+    patchProfile(winner.id, { badges });
+    setContests((prev) => prev.map((c) => (c.id === contest.id ? { ...c, status: "closed" } : c)));
+    if (supabase) {
+      const sb = supabase;
+      const okBadge = await run("優勝バッジ付与", () =>
+        sb.from("profiles").update({ badges }).eq("id", winner.id));
+      if (okBadge) {
+        await run("大会の終了", () =>
+          sb.from("contests").update({ status: "closed" }).eq("id", contest.id));
+      }
+    } else {
+      setNotice("優勝者を決定しました（デモモード：この画面内のみ反映）。");
+    }
+  }
+
+  async function deletePost(post: Post) {
+    if (!confirm(`投稿「${post.title}」を削除しますか？`)) return;
+    setPosts((prev) => prev.filter((p) => p.id !== post.id));
+    setEntries((prev) => prev.filter((e) => e.postId !== post.id));
+    await run("投稿の削除", () => supabase?.from("posts").delete().eq("id", post.id) ?? null);
+  }
+
+  const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? "不明なユーザー";
+  const postTitle = (id: string | null) =>
+    id ? posts.find((p) => p.id === id)?.title ?? "（削除済み投稿）" : "（対象なし）";
+
+  return (
+    <main className="page">
+      <h1>管理ページ</h1>
+      {!supabase && (
+        <div className="notice">デモモード（Supabase未接続）。サンプルデータ表示で、操作はこの画面内のみ反映されます。</div>
+      )}
+      {notice && <p style={{ color: "#8fd6a4", fontSize: 13, marginBottom: 12 }}>{notice}</p>}
+      {error && <p style={{ color: "#ff8a9b", fontSize: 13, marginBottom: 12, lineHeight: 1.7 }}>{error}</p>}
+      {!loaded && <p className="muted">読み込み中…</p>}
+
+      <h2>ダッシュボード</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 10 }}>
+        {stats.map((s) => (
+          <div key={s.label} className="plan-card" style={{ margin: 0, textAlign: "center", padding: 14 }}>
+            <div style={{ fontSize: 26, fontWeight: 800 }}>{s.value}</div>
+            <div className="muted">{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <h2>グランプリ管理</h2>
+      <section className="plan-card">
+        <div style={{ fontWeight: 700 }}>公式杯を新規作成</div>
+        <label htmlFor="c-title">タイトル</label>
+        <input id="c-title" value={cTitle} onChange={(e) => setCTitle(e.target.value)} placeholder="例：第2回 工具箱1段目グランプリ" />
+        <label htmlFor="c-theme">テーマ</label>
+        <input id="c-theme" value={cTheme} onChange={(e) => setCTheme(e.target.value)} placeholder="例：あなたの工具箱の1段目を見せてください" />
+        <label htmlFor="c-host">主催者名</label>
+        <input id="c-host" value={cHost} onChange={(e) => setCHost(e.target.value)} placeholder="例：MiM公式／◯◯杯" />
+        <label htmlFor="c-prize">賞品</label>
+        <input id="c-prize" value={cPrize} onChange={(e) => setCPrize(e.target.value)} />
+        <label htmlFor="c-deadline">締切</label>
+        <input id="c-deadline" type="date" value={cDeadline} onChange={(e) => setCDeadline(e.target.value)} />
+        <button className="btn" onClick={createContest}>公式杯を作成する</button>
+      </section>
+
+      {contests.map((contest) => {
+        const list = entries
+          .filter((e) => e.contestId === contest.id)
+          .sort((a, b) => b.votes - a.votes);
+        return (
+          <section key={contest.id} className="plan-card">
+            <div>
+              <span className={`badge ${contest.kind === "official" ? "gold" : "silver"}`} style={{ marginLeft: 0 }}>
+                {contest.kind === "official" ? "公式杯" : "ユーザー杯"}
+              </span>
+              {contest.isSample && <span className="badge sample">サンプル</span>}
+              <span className="badge member">{contest.status === "open" ? "開催中" : "終了"}</span>
+            </div>
+            <div style={{ fontWeight: 700, marginTop: 8 }}>{contest.title}</div>
+            <p className="muted">
+              テーマ：{contest.theme || "-"}／主催：{contest.hostName || "-"}／賞品：{contest.prize || "-"}
+            </p>
+            <label htmlFor={`deadline-${contest.id}`}>締切</label>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                id={`deadline-${contest.id}`}
+                type="date"
+                defaultValue={contest.deadline?.slice(0, 10) ?? ""}
+                style={{ flex: 1 }}
+              />
+              <button
+                className="follow-btn"
+                onClick={async () => {
+                  const v = (document.getElementById(`deadline-${contest.id}`) as HTMLInputElement).value;
+                  setContests((prev) => prev.map((c) => (c.id === contest.id ? { ...c, deadline: v } : c)));
+                  await run("締切の変更", () =>
+                    supabase?.from("contests").update({ deadline: v || null }).eq("id", contest.id) ?? null);
+                }}
+              >
+                締切を変更
+              </button>
+            </div>
+            {contest.status === "open" && (
+              <button
+                className="btn sub"
+                onClick={async () => {
+                  if (!confirm("この大会を終了しますか？")) return;
+                  setContests((prev) => prev.map((c) => (c.id === contest.id ? { ...c, status: "closed" } : c)));
+                  await run("大会の終了", () =>
+                    supabase?.from("contests").update({ status: "closed" }).eq("id", contest.id) ?? null);
+                }}
+              >
+                大会を終了する
+              </button>
+            )}
+            <div style={{ marginTop: 12 }}>
+              <div className="muted">エントリー {list.length} 件</div>
+              {list.map((entry, i) => (
+                <div
+                  key={entry.id}
+                  style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderTop: "1px solid var(--line)" }}
+                >
+                  <div style={{ fontWeight: 800, width: 32 }}>{i + 1}位</div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700 }}>{postTitle(entry.postId)}</div>
+                    <div className="muted">{nameOf(entry.userId)} ・ {entry.votes} 票</div>
+                  </div>
+                  <button className="follow-btn" onClick={() => decideWinner(contest, entry)}>
+                    優勝者に決定
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      <h2>ユーザー管理</h2>
+      {profiles.map((p) => (
+        <section key={p.id} className="plan-card">
+          <div style={{ fontWeight: 700 }}>
+            {p.name || "（名前なし）"}
+            {p.isSample && <span className="badge sample">サンプル</span>}
+            {p.isAdmin && <span className="badge gold">管理者</span>}
+            {me?.id === p.id && <span className="badge member">自分</span>}
+          </div>
+          <p className="muted">
+            {p.job || "-"}／プラン：{PLAN_LABEL[p.plan]}／登録日：{fmtDate(p.createdAt)}
+          </p>
+          <div style={{ marginTop: 8 }}>
+            {p.badges.length === 0 && <span className="muted">バッジなし</span>}
+            {p.badges.map((b) => (
+              <span key={b} className="badge gold" style={{ marginLeft: 0, marginRight: 6 }}>
+                {b}
+                <button
+                  aria-label={`バッジ「${b}」を削除`}
+                  style={{ background: "none", border: "none", color: "inherit", fontWeight: 800, marginLeft: 4, padding: 0 }}
+                  onClick={async () => {
+                    const badges = p.badges.filter((x) => x !== b);
+                    patchProfile(p.id, { badges });
+                    await run("バッジの削除", () =>
+                      supabase?.from("profiles").update({ badges }).eq("id", p.id) ?? null);
+                  }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          <label htmlFor={`plan-${p.id}`}>プラン変更</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <select id={`plan-${p.id}`} defaultValue={p.plan} style={{ flex: 1 }}>
+              <option value="free">無料（free）</option>
+              <option value="member">会員（member）</option>
+              <option value="host">HOST（host）</option>
+            </select>
+            <button
+              className="follow-btn"
+              onClick={async () => {
+                const v = (document.getElementById(`plan-${p.id}`) as HTMLSelectElement).value as Plan;
+                patchProfile(p.id, { plan: v });
+                await run("プランの変更", () =>
+                  supabase?.from("profiles").update({ plan: v }).eq("id", p.id) ?? null);
+              }}
+            >
+              変更
+            </button>
+          </div>
+          <label htmlFor={`badge-${p.id}`}>バッジを手動付与</label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              id={`badge-${p.id}`}
+              value={badgeInputs[p.id] ?? ""}
+              onChange={(e) => setBadgeInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
+              placeholder="例：FOUNDING MEMBER"
+              style={{ flex: 1 }}
+            />
+            <button
+              className="follow-btn"
+              onClick={async () => {
+                const b = (badgeInputs[p.id] ?? "").trim();
+                if (!b || p.badges.includes(b)) return;
+                const badges = [...p.badges, b];
+                patchProfile(p.id, { badges });
+                setBadgeInputs((prev) => ({ ...prev, [p.id]: "" }));
+                await run("バッジの付与", () =>
+                  supabase?.from("profiles").update({ badges }).eq("id", p.id) ?? null);
+              }}
+            >
+              付与
+            </button>
+          </div>
+          <button
+            className="btn sub"
+            disabled={me?.id === p.id && p.isAdmin}
+            onClick={async () => {
+              const next = !p.isAdmin;
+              if (!confirm(next ? `「${p.name}」に管理者権限を付与しますか？` : `「${p.name}」の管理者権限を剥奪しますか？`)) return;
+              patchProfile(p.id, { isAdmin: next });
+              await run(next ? "管理者権限の付与" : "管理者権限の剥奪", () =>
+                supabase?.from("profiles").update({ is_admin: next }).eq("id", p.id) ?? null);
+            }}
+          >
+            {p.isAdmin
+              ? me?.id === p.id
+                ? "自分の管理者権限は剥奪できません"
+                : "管理者権限を剥奪する"
+              : "管理者権限を付与する"}
+          </button>
+        </section>
+      ))}
+
+      <h2>通報対応</h2>
+      {reports.length === 0 && <p className="muted">未対応の通報はありません。</p>}
+      {reports.map((r) => {
+        const target = r.postId ? posts.find((p) => p.id === r.postId) : undefined;
+        return (
+          <section key={r.id} className="plan-card">
+            <div style={{ fontWeight: 700, fontSize: 14 }}>{postTitle(r.postId)}</div>
+            <p className="muted">
+              理由：{r.reason || "-"}
+              <br />
+              通報者：{nameOf(r.reporterId)}／日時：{fmtDate(r.createdAt)}
+            </p>
+            <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+              {target && (
+                <>
+                  <Link href={`/post/${target.id}`} className="follow-btn" style={{ marginLeft: 0 }}>
+                    投稿を見る
+                  </Link>
+                  <button className="follow-btn" style={{ marginLeft: 0 }} onClick={() => deletePost(target)}>
+                    対象投稿を削除
+                  </button>
+                </>
+              )}
+              <button
+                className="follow-btn"
+                style={{ marginLeft: 0 }}
+                onClick={async () => {
+                  setReports((prev) => prev.filter((x) => x.id !== r.id));
+                  await run("通報の削除（対応済み）", () =>
+                    supabase?.from("reports").delete().eq("id", r.id) ?? null);
+                }}
+              >
+                対応済みとして通報を削除
+              </button>
+            </div>
+          </section>
+        );
+      })}
+
+      <h2>投稿管理（最近の投稿）</h2>
+      {posts.slice(0, 30).map((post) => (
+        <section key={post.id} className="plan-card" style={{ padding: 14 }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Link href={`/post/${post.id}`} style={{ fontWeight: 700, fontSize: 14 }}>
+                {post.title}
+              </Link>
+              {post.isSample && <span className="badge sample">サンプル</span>}
+              <div className="muted">
+                {nameOf(post.authorId)}／{fmtDate(post.createdAt)}／♥ {post.likeCount}・💬 {post.commentCount}
+              </div>
+            </div>
+            <button className="follow-btn" onClick={() => deletePost(post)}>
+              削除
+            </button>
+          </div>
+        </section>
+      ))}
+    </main>
+  );
+}

@@ -92,6 +92,8 @@ export default function LoginPage() {
             plan: prof?.plan ?? "free",
             badges: prof?.badges ?? [],
             avatarUrl: prof?.avatar_url ?? undefined,
+            isAdmin: prof?.is_admin === true,
+            createdAt: prof?.created_at ?? undefined,
           });
         }
       } else {
