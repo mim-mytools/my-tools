@@ -6,9 +6,10 @@ import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import PostCard, { PlanBadge } from "@/components/PostCard";
 import Avatar from "@/components/Avatar";
+import FollowCounts from "@/components/FollowList";
 
 export default function MyPage() {
-  const { me, setMe, posts, following, saved } = useStore();
+  const { me, setMe, posts, saved } = useStore();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
@@ -111,7 +112,7 @@ export default function MyPage() {
         </div>
         {me.bio && <p className="post-desc" style={{ marginTop: 12 }}>{me.bio}</p>}
         <p className="muted" style={{ marginTop: 10 }}>
-          投稿 {myPosts.length} 件 ・ フォロー中 {following.size} 人 ・ 保存 {saved.size} 件
+          投稿 {myPosts.length} 件 ・ <FollowCounts userId={me.id} /> ・ 保存 {saved.size} 件
         </p>
 
         {editing ? (

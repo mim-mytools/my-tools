@@ -1,4 +1,4 @@
-import type { Comment, Contest, ContestEntry, Post, Profile } from "./types";
+import type { Comment, Contest, ContestEntry, FollowEdge, Post, Profile } from "./types";
 
 export const SAMPLE_PROFILES: Profile[] = [
   { id: "sample-kenji", name: "ケンジ", job: "自動車整備士", bio: "整備士歴12年。Snap-on中心に10年かけて揃えた相棒です。", plan: "member", badges: ["FOUNDING MEMBER"], isSample: true },
@@ -110,6 +110,16 @@ export const SAMPLE_ENTRIES: ContestEntry[] = [
   { id: "sample-e2", contestId: "sample-contest-1", postId: "sample-post-2", userId: "sample-taro", votes: 35 },
   { id: "sample-e3", contestId: "sample-contest-1", postId: "sample-post-3", userId: "sample-mika", votes: 21 },
   { id: "sample-e4", contestId: "sample-contest-2", postId: "sample-post-5", userId: "sample-kenji", votes: 18 },
+];
+
+export const SAMPLE_FOLLOWS: FollowEdge[] = [
+  { followerId: "sample-taro", followeeId: "sample-kenji" },
+  { followerId: "sample-mika", followeeId: "sample-kenji" },
+  { followerId: "sample-dai", followeeId: "sample-kenji" },
+  { followerId: "sample-kenji", followeeId: "sample-taro" },
+  { followerId: "sample-kenji", followeeId: "sample-mika" },
+  { followerId: "sample-mika", followeeId: "sample-taro" },
+  { followerId: "sample-taro", followeeId: "sample-dai" },
 ];
 
 export const MAKERS = ["Snap-on", "KTC", "TONE", "KNIPEX", "Wera", "Mac Tools", "ベッセル", "TONE", "自作"];

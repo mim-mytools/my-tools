@@ -9,11 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Comment, Contest, ContestEntry, Post, Profile } from "./types";
+import type { Comment, Contest, ContestEntry, FollowEdge, Post, Profile } from "./types";
 import {
   SAMPLE_COMMENTS,
   SAMPLE_CONTESTS,
   SAMPLE_ENTRIES,
+  SAMPLE_FOLLOWS,
   SAMPLE_POSTS,
   SAMPLE_PROFILES,
 } from "./sample-data";
@@ -29,6 +30,9 @@ interface Store {
   liked: Set<string>;
   saved: Set<string>;
   following: Set<string>;
+  followEdges: FollowEdge[];
+  followingOf: (userId: string) => Profile[];
+  followersOf: (userId: string) => Profile[];
   votedEntryIds: Set<string>;
   profileOf: (id: string) => Profile | undefined;
   setMe: (p: Profile | null) => void;
@@ -58,6 +62,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [following, setFollowing] = useState<Set<string>>(new Set());
+  const [followEdges, setFollowEdges] = useState<FollowEdge[]>(SAMPLE_FOLLOWS);
   const [votedEntryIds, setVoted] = useState<Set<string>>(new Set());
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
 
@@ -153,11 +158,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!supabase) return;
     (async () => {
       try {
-        const [{ data: profs }, { data: ps }, { data: cs }] = await Promise.all([
+        const [{ data: profs }, { data: ps }, { data: cs }, { data: fs }] = await Promise.all([
           supabase.from("profiles").select("*"),
           supabase.from("posts").select("*, post_images(url, sort_order)").order("created_at", { ascending: false }),
           supabase.from("contests").select("*").order("created_at", { ascending: false }),
+          supabase.from("follows").select("follower_id, followee_id"),
         ]);
+        if (fs) {
+          const dbEdges: FollowEdge[] = fs.map((r: Record<string, unknown>) => ({
+            followerId: String(r.follower_id),
+            followeeId: String(r.followee_id),
+          }));
+          setFollowEdges([...dbEdges, ...SAMPLE_FOLLOWS]);
+          // ログイン中ユーザーのフォロー中一覧をDBの値で最新化
+          try {
+            const raw = localStorage.getItem(LS_KEY);
+            const myId = raw ? JSON.parse(raw)?.me?.id : null;
+            if (myId) {
+              const mine = dbEdges.filter((e) => e.followerId === myId).map((e) => e.followeeId);
+              setFollowing(new Set(mine));
+              persist({ following: mine });
+            }
+          } catch {
+            /* ignore */
+          }
+        }
         if (profs?.length) {
           // ログイン中ユーザーの管理者フラグ等を最新化（localStorage復元分は古い場合がある）
           setMeState((prev) => {
@@ -277,6 +302,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setFollowing((prev) => {
         const next = toggleIn(prev, userId);
         persist({ following: [...next] });
+        if (me) {
+          setFollowEdges((edges) =>
+            next.has(userId)
+              ? [...edges.filter((e) => !(e.followerId === me.id && e.followeeId === userId)),
+                 { followerId: me.id, followeeId: userId }]
+              : edges.filter((e) => !(e.followerId === me.id && e.followeeId === userId))
+          );
+        }
         if (supabase && me) {
           if (next.has(userId)) void supabase.from("follows").insert({ follower_id: me.id, followee_id: userId });
           else void supabase.from("follows").delete().eq("follower_id", me.id).eq("followee_id", userId);
@@ -375,12 +408,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(
     () => ({
       profiles, posts, comments, contests, entries, me,
-      liked, saved, following, votedEntryIds, blocked,
+      liked, saved, following, followEdges, votedEntryIds, blocked,
       profileOf: (id) => profiles.find((p) => p.id === id),
+      followingOf: (userId) =>
+        followEdges
+          .filter((e) => e.followerId === userId)
+          .map((e) => profiles.find((p) => p.id === e.followeeId))
+          .filter((p): p is Profile => !!p),
+      followersOf: (userId) =>
+        followEdges
+          .filter((e) => e.followeeId === userId)
+          .map((e) => profiles.find((p) => p.id === e.followerId))
+          .filter((p): p is Profile => !!p),
       setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment,
       vote, enterContest, closeContest, report, block,
     }),
-    [profiles, posts, comments, contests, entries, me, liked, saved, following, votedEntryIds, blocked,
+    [profiles, posts, comments, contests, entries, me, liked, saved, following, followEdges, votedEntryIds, blocked,
      setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment, vote, enterContest, closeContest, report, block]
   );
 

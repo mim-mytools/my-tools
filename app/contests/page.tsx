@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import { PostVisual } from "@/components/PostCard";
 
 export default function ContestsPage() {
-  const { contests, entries, posts, me, votedEntryIds, vote, enterContest, closeContest } =
+  const { contests, entries, posts, me, votedEntryIds, vote, enterContest, closeContest, profileOf } =
     useStore();
   const myPosts = me ? posts.filter((p) => p.authorId === me.id) : [];
 
@@ -43,7 +43,15 @@ export default function ContestsPage() {
             <p className="muted">
               テーマ：{contest.theme}
               <br />
-              主催：{contest.hostName} ／ 賞品：{contest.prize}
+              主催：
+              {contest.hostId ? (
+                <Link href={`/user/${contest.hostId}`} style={{ textDecoration: "underline" }}>
+                  {contest.hostName}
+                </Link>
+              ) : (
+                contest.hostName
+              )}
+              {" "}／ 賞品：{contest.prize}
               <br />
               締め切り：{contest.deadline}
             </p>
@@ -77,7 +85,12 @@ export default function ContestsPage() {
                       <Link href={`/post/${post.id}`} style={{ fontWeight: 700, fontSize: 14 }}>
                         {post.title}
                       </Link>
-                      <div className="muted">{entry.votes} 票</div>
+                      <div className="muted">
+                        <Link href={`/user/${entry.userId}`} style={{ textDecoration: "underline" }}>
+                          {profileOf(entry.userId)?.name ?? "エントリー者"}
+                        </Link>
+                        {" "}・ {entry.votes} 票
+                      </div>
                     </div>
                     {contest.status === "open" && (
                       <button

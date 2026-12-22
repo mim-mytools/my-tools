@@ -13,6 +13,11 @@ export interface Profile {
   isSample?: boolean;
 }
 
+export interface FollowEdge {
+  followerId: string;
+  followeeId: string;
+}
+
 export interface Report {
   id: string;
   postId: string | null;

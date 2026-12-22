@@ -54,10 +54,12 @@ export default function PostCard({ post }: { post: Post }) {
       </Link>
       <div className="card-body">
         <div className="author-row">
-          <Avatar profile={author} />
+          <Link href={`/user/${post.authorId}`} aria-label={`${author?.name ?? "投稿者"}のプロフィール`}>
+            <Avatar profile={author} />
+          </Link>
           <div>
             <div className="author-name">
-              {author?.name ?? "不明なユーザー"}
+              <Link href={`/user/${post.authorId}`}>{author?.name ?? "不明なユーザー"}</Link>
               {author && <PlanBadge plan={author.plan} badges={author.badges} />}
               {post.isSample && <span className="badge sample">サンプル投稿</span>}
             </div>

@@ -58,10 +58,12 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         )}
         <div className="card-body">
           <div className="author-row">
-            <Avatar profile={author} />
+            <Link href={`/user/${post.authorId}`} aria-label={`${author?.name ?? "投稿者"}のプロフィール`}>
+              <Avatar profile={author} />
+            </Link>
             <div>
               <div className="author-name">
-                {author?.name}
+                <Link href={`/user/${post.authorId}`}>{author?.name ?? "不明なユーザー"}</Link>
                 {author && <PlanBadge plan={author.plan} badges={author.badges} />}
                 {post.isSample && <span className="badge sample">サンプル投稿</span>}
               </div>
@@ -156,10 +158,12 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
           const ca = profileOf(c.authorId);
           return (
             <div key={c.id} style={{ display: "flex", gap: 10, marginBottom: 14 }}>
-              <Avatar profile={ca} style={{ width: 32, height: 32, fontSize: 13 }} />
+              <Link href={`/user/${c.authorId}`} aria-label={`${ca?.name ?? "コメント投稿者"}のプロフィール`}>
+                <Avatar profile={ca} style={{ width: 32, height: 32, fontSize: 13 }} />
+              </Link>
               <div>
                 <div className="author-name" style={{ fontSize: 13 }}>
-                  {ca?.name ?? "ユーザー"}
+                  <Link href={`/user/${c.authorId}`}>{ca?.name ?? "ユーザー"}</Link>
                   {ca && <PlanBadge plan={ca.plan} badges={ca.badges} />}
                 </div>
                 <p className="post-desc" style={{ fontSize: 14 }}>{c.body}</p>
