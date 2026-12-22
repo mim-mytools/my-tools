@@ -19,6 +19,7 @@ export default function NewPostPage() {
   const [images, setImages] = useState<string[]>([]);
   const [tools, setTools] = useState<ToolTag[]>([{ maker: "Snap-on", name: "" }]);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   if (!me) {
     return (
@@ -44,19 +45,24 @@ export default function NewPostPage() {
   async function onFiles(files: FileList | null) {
     if (!files) return;
     setUploading(true);
+    setUploadError("");
     const picked = [...files].slice(0, maxPhotos - images.length);
     const urls: string[] = [];
     for (const file of picked) {
       if (supabase) {
-        const path = `${me!.id}/${Date.now()}-${file.name}`;
+        const safeName = file.name.replace(/[^\w.\-]/g, "_");
+        const path = `${me!.id}/${Date.now()}-${safeName}`;
         const { error } = await supabase.storage.from("post-images").upload(path, file);
         if (!error) {
           const { data } = supabase.storage.from("post-images").getPublicUrl(path);
           urls.push(data.publicUrl);
-          continue;
+        } else {
+          // blob: URLを保存すると他の人に表示できないため、失敗はエラーとして伝える
+          setUploadError("写真のアップロードに失敗しました。通信環境を確認して、もう一度お試しください。");
         }
+      } else {
+        urls.push(URL.createObjectURL(file)); // Supabase未接続時のプレビュー用
       }
-      urls.push(URL.createObjectURL(file)); // Supabase未接続時のプレビュー用
     }
     setImages((prev) => [...prev, ...urls].slice(0, maxPhotos));
     setUploading(false);
@@ -101,6 +107,7 @@ export default function NewPostPage() {
       <label htmlFor="photos">写真（{images.length}/{maxPhotos}枚）</label>
       <input id="photos" type="file" accept="image/*" multiple onChange={(e) => onFiles(e.target.files)} />
       {uploading && <p className="muted">アップロード中…</p>}
+      {uploadError && <p className="notice" style={{ marginTop: 8 }}>{uploadError}</p>}
       {images.length > 0 && (
         <div className="chip-row">
           {images.map((src, i) => (

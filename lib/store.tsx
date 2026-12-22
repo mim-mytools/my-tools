@@ -161,12 +161,56 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!supabase) return;
     (async () => {
       try {
-        const [{ data: profs }, { data: ps }, { data: cs }, { data: fs }] = await Promise.all([
+        const [
+          { data: profs }, { data: ps }, { data: cs }, { data: fs },
+          { data: cms }, { data: ens }, { data: vts }, { data: lks }, { data: svs },
+        ] = await Promise.all([
           supabase.from("profiles").select("*"),
           supabase.from("posts").select("*, post_images(url, sort_order)").order("created_at", { ascending: false }),
           supabase.from("contests").select("*").order("created_at", { ascending: false }),
           supabase.from("follows").select("follower_id, followee_id"),
+          supabase.from("comments").select("*").order("created_at", { ascending: true }),
+          supabase.from("contest_entries").select("*").order("created_at", { ascending: true }),
+          supabase.from("contest_votes").select("entry_id, user_id"),
+          supabase.from("likes").select("post_id, user_id"),
+          supabase.from("saves").select("post_id, user_id"),
         ]);
+        // 実データのコメント・エントリー・投票を読み込む（無いと再読み込みで消えて見える）
+        if (cms) {
+          setComments((prev) => [
+            ...cms.map((r: Record<string, unknown>) => ({
+              id: String(r.id), postId: String(r.post_id), authorId: String(r.author_id),
+              body: String(r.body ?? ""), createdAt: String(r.created_at),
+            })),
+            ...prev.filter((c) => c.id.startsWith("sample-")),
+          ]);
+        }
+        if (ens) {
+          const voteCounts = new Map<string, number>();
+          (vts ?? []).forEach((v: Record<string, unknown>) => {
+            const k = String(v.entry_id);
+            voteCounts.set(k, (voteCounts.get(k) ?? 0) + 1);
+          });
+          setEntries((prev) => [
+            ...ens.map((r: Record<string, unknown>) => ({
+              id: String(r.id), contestId: String(r.contest_id), postId: String(r.post_id),
+              userId: String(r.user_id), votes: voteCounts.get(String(r.id)) ?? 0,
+            })),
+            ...prev.filter((e) => e.id.startsWith("sample-")),
+          ]);
+        }
+        // 自分のいいね・保存・投票済みをDB値で最新化
+        try {
+          const raw = localStorage.getItem(LS_KEY);
+          const myId = raw ? JSON.parse(raw)?.me?.id : null;
+          if (myId) {
+            if (lks) setLiked(new Set(lks.filter((r: Record<string, unknown>) => String(r.user_id) === myId).map((r: Record<string, unknown>) => String(r.post_id))));
+            if (svs) setSaved(new Set(svs.filter((r: Record<string, unknown>) => String(r.user_id) === myId).map((r: Record<string, unknown>) => String(r.post_id))));
+            if (vts) setVoted(new Set(vts.filter((r: Record<string, unknown>) => String(r.user_id) === myId).map((r: Record<string, unknown>) => String(r.entry_id))));
+          }
+        } catch {
+          /* ignore */
+        }
         if (fs) {
           const dbEdges: FollowEdge[] = fs.map((r: Record<string, unknown>) => ({
             followerId: String(r.follower_id),
@@ -343,10 +387,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             })
             .select("id")
             .single();
-          if (data && post.images.length) {
-            await supabase.from("post_images").insert(
-              post.images.map((url, i) => ({ post_id: data.id, url, sort_order: i }))
-            );
+          if (data) {
+            // ローカル仮IDをDBのIDに差し替える（でないと自分の新規投稿への
+            // いいね・コメント・エントリーが外部キー違反で保存できない）
+            const dbId = String(data.id);
+            setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, id: dbId } : p)));
+            const dbImages = post.images.filter((u) => u.startsWith("http"));
+            if (dbImages.length) {
+              await supabase.from("post_images").insert(
+                dbImages.map((url, i) => ({ post_id: dbId, url, sort_order: i }))
+              );
+            }
           }
         })();
       }
@@ -386,7 +437,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!me) return;
       const entry: ContestEntry = { id: `e-${Date.now()}`, contestId, postId, userId: me.id, votes: 0 };
       setEntries((prev) => [...prev, entry]);
-      if (supabase) void supabase.from("contest_entries").insert({ contest_id: contestId, post_id: postId, user_id: me.id });
+      if (supabase) {
+        void (async () => {
+          const { data } = await supabase
+            .from("contest_entries")
+            .insert({ contest_id: contestId, post_id: postId, user_id: me.id })
+            .select("id")
+            .single();
+          if (data) {
+            setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, id: String(data.id) } : e)));
+          }
+        })();
+      }
     },
     [me]
   );

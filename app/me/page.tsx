@@ -66,7 +66,8 @@ export default function MyPage() {
       if (avatarFile) {
         if (supabase) {
           const ext = (avatarFile.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-          const path = `avatars/${me!.id}-${Date.now()}.${ext}`;
+          // Storageポリシー: 先頭フォルダが自分のuser idでないとアップロード不可
+          const path = `${me!.id}/avatar-${Date.now()}.${ext}`;
           const { error: upErr } = await supabase.storage
             .from("post-images")
             .upload(path, avatarFile, { contentType: avatarFile.type });
