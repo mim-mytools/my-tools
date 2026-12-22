@@ -68,7 +68,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [comments, setComments] = useState<Comment[]>(SAMPLE_COMMENTS);
   const [contests, setContests] = useState<Contest[]>(SAMPLE_CONTESTS);
   const [entries, setEntries] = useState<ContestEntry[]>(SAMPLE_ENTRIES);
-  const [announcements, setAnnouncements] = useState<Announcement[]>(SAMPLE_ANNOUNCEMENTS);
+  // Supabase接続時は実データ取得まで非表示（マイグレーション未適用時の
+  // サンプルお知らせのちらつき・誤表示を防ぐ）。サンプルモードのみ初期表示
+  const [announcements, setAnnouncements] = useState<Announcement[]>(
+    supabase ? [] : SAMPLE_ANNOUNCEMENTS
+  );
   const [reposts, setReposts] = useState<Repost[]>(SAMPLE_REPOSTS);
   const [reposted, setReposted] = useState<Set<string>>(new Set());
   const [me, setMeState] = useState<Profile | null>(null);
