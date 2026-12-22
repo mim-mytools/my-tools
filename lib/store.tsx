@@ -1,0 +1,315 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type { Comment, Contest, ContestEntry, Post, Profile } from "./types";
+import {
+  SAMPLE_COMMENTS,
+  SAMPLE_CONTESTS,
+  SAMPLE_ENTRIES,
+  SAMPLE_POSTS,
+  SAMPLE_PROFILES,
+} from "./sample-data";
+import { supabase } from "./supabase";
+
+interface Store {
+  profiles: Profile[];
+  posts: Post[];
+  comments: Comment[];
+  contests: Contest[];
+  entries: ContestEntry[];
+  me: Profile | null;
+  liked: Set<string>;
+  saved: Set<string>;
+  following: Set<string>;
+  votedEntryIds: Set<string>;
+  profileOf: (id: string) => Profile | undefined;
+  setMe: (p: Profile | null) => void;
+  toggleLike: (postId: string) => void;
+  toggleSave: (postId: string) => void;
+  toggleFollow: (userId: string) => void;
+  addPost: (post: Post) => void;
+  addComment: (postId: string, body: string) => void;
+  vote: (entryId: string) => void;
+  enterContest: (contestId: string, postId: string) => void;
+  closeContest: (contestId: string) => void;
+  report: (postId: string, reason: string) => void;
+  block: (userId: string) => void;
+  blocked: Set<string>;
+}
+
+const Ctx = createContext<Store | null>(null);
+const LS_KEY = "my-tools-demo-v1";
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [profiles, setProfiles] = useState<Profile[]>(SAMPLE_PROFILES);
+  const [posts, setPosts] = useState<Post[]>(SAMPLE_POSTS);
+  const [comments, setComments] = useState<Comment[]>(SAMPLE_COMMENTS);
+  const [contests, setContests] = useState<Contest[]>(SAMPLE_CONTESTS);
+  const [entries, setEntries] = useState<ContestEntry[]>(SAMPLE_ENTRIES);
+  const [me, setMeState] = useState<Profile | null>(null);
+  const [liked, setLiked] = useState<Set<string>>(new Set());
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [following, setFollowing] = useState<Set<string>>(new Set());
+  const [votedEntryIds, setVoted] = useState<Set<string>>(new Set());
+  const [blocked, setBlocked] = useState<Set<string>>(new Set());
+
+  // デモ状態の復元（Supabase未接続時の確認用）
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d.me) setMeState(d.me);
+      if (d.myPosts) setPosts((p) => [...d.myPosts, ...p]);
+      if (d.liked) setLiked(new Set(d.liked));
+      if (d.saved) setSaved(new Set(d.saved));
+      if (d.following) setFollowing(new Set(d.following));
+      if (d.voted) setVoted(new Set(d.voted));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  // Supabase接続時は実データを読み込む（失敗時はサンプルのまま）
+  useEffect(() => {
+    if (!supabase) return;
+    (async () => {
+      try {
+        const [{ data: profs }, { data: ps }, { data: cs }] = await Promise.all([
+          supabase.from("profiles").select("*"),
+          supabase.from("posts").select("*, post_images(url, sort_order)").order("created_at", { ascending: false }),
+          supabase.from("contests").select("*").order("created_at", { ascending: false }),
+        ]);
+        if (profs?.length) {
+          setProfiles((prev) => [
+            ...profs.map((r: Record<string, unknown>) => ({
+              id: String(r.id), name: String(r.name ?? ""), job: String(r.job ?? ""),
+              bio: String(r.bio ?? ""), plan: (r.plan as Profile["plan"]) ?? "free",
+              badges: (r.badges as string[]) ?? [],
+            })),
+            ...prev.filter((p) => p.isSample),
+          ]);
+        }
+        if (ps?.length) {
+          setPosts((prev) => [
+            ...ps.map((r: Record<string, unknown>) => ({
+              id: String(r.id), authorId: String(r.author_id),
+              title: String(r.title ?? ""), description: String(r.description ?? ""),
+              boxMaker: String(r.box_maker ?? ""), boxModel: String(r.box_model ?? ""),
+              job: String(r.job ?? ""),
+              images: ((r.post_images as { url: string }[]) ?? []).map((i) => i.url),
+              hue: 220,
+              tools: (r.tools as Post["tools"]) ?? [],
+              likeCount: Number(r.like_count ?? 0), commentCount: Number(r.comment_count ?? 0),
+              createdAt: String(r.created_at),
+            })),
+            ...prev.filter((p) => p.isSample),
+          ]);
+        }
+        if (cs?.length) {
+          setContests((prev) => [
+            ...cs.map((r: Record<string, unknown>) => ({
+              id: String(r.id), title: String(r.title ?? ""), theme: String(r.theme ?? ""),
+              kind: (r.kind as Contest["kind"]) ?? "official",
+              hostName: String(r.host_name ?? ""), hostId: String(r.host_id ?? ""),
+              prize: String(r.prize ?? ""), deadline: String(r.deadline ?? ""),
+              status: (r.status as Contest["status"]) ?? "open",
+            })),
+            ...prev.filter((c) => c.isSample),
+          ]);
+        }
+      } catch {
+        /* サンプル表示のまま */
+      }
+    })();
+  }, []);
+
+  const persist = useCallback(
+    (patch: Record<string, unknown>) => {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        const d = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(LS_KEY, JSON.stringify({ ...d, ...patch }));
+      } catch {
+        /* ignore */
+      }
+    },
+    []
+  );
+
+  const setMe = useCallback(
+    (p: Profile | null) => {
+      setMeState(p);
+      persist({ me: p });
+      if (p) setProfiles((prev) => [p, ...prev.filter((x) => x.id !== p.id)]);
+    },
+    [persist]
+  );
+
+  const toggleIn = (set: Set<string>, id: string) => {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  };
+
+  const toggleLike = useCallback(
+    (postId: string) => {
+      setLiked((prev) => {
+        const next = toggleIn(prev, postId);
+        persist({ liked: [...next] });
+        const delta = next.has(postId) ? 1 : -1;
+        setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, likeCount: p.likeCount + delta } : p)));
+        if (supabase && me) {
+          if (delta > 0) void supabase.from("likes").insert({ post_id: postId, user_id: me.id });
+          else void supabase.from("likes").delete().eq("post_id", postId).eq("user_id", me.id);
+        }
+        return next;
+      });
+    },
+    [me, persist]
+  );
+
+  const toggleSave = useCallback(
+    (postId: string) => {
+      setSaved((prev) => {
+        const next = toggleIn(prev, postId);
+        persist({ saved: [...next] });
+        if (supabase && me) {
+          if (next.has(postId)) void supabase.from("saves").insert({ post_id: postId, user_id: me.id });
+          else void supabase.from("saves").delete().eq("post_id", postId).eq("user_id", me.id);
+        }
+        return next;
+      });
+    },
+    [me, persist]
+  );
+
+  const toggleFollow = useCallback(
+    (userId: string) => {
+      setFollowing((prev) => {
+        const next = toggleIn(prev, userId);
+        persist({ following: [...next] });
+        if (supabase && me) {
+          if (next.has(userId)) void supabase.from("follows").insert({ follower_id: me.id, followee_id: userId });
+          else void supabase.from("follows").delete().eq("follower_id", me.id).eq("followee_id", userId);
+        }
+        return next;
+      });
+    },
+    [me, persist]
+  );
+
+  const addPost = useCallback(
+    (post: Post) => {
+      setPosts((prev) => {
+        const next = [post, ...prev];
+        persist({ myPosts: next.filter((p) => !p.isSample) });
+        return next;
+      });
+      if (supabase && me) {
+        void (async () => {
+          const { data } = await supabase
+            .from("posts")
+            .insert({
+              author_id: me.id, title: post.title, description: post.description,
+              box_maker: post.boxMaker, box_model: post.boxModel, job: post.job, tools: post.tools,
+            })
+            .select("id")
+            .single();
+          if (data && post.images.length) {
+            await supabase.from("post_images").insert(
+              post.images.map((url, i) => ({ post_id: data.id, url, sort_order: i }))
+            );
+          }
+        })();
+      }
+    },
+    [me, persist]
+  );
+
+  const addComment = useCallback(
+    (postId: string, body: string) => {
+      if (!me) return;
+      const c: Comment = {
+        id: `c-${Date.now()}`, postId, authorId: me.id, body,
+        createdAt: new Date().toISOString(),
+      };
+      setComments((prev) => [...prev, c]);
+      setPosts((ps) => ps.map((p) => (p.id === postId ? { ...p, commentCount: p.commentCount + 1 } : p)));
+      if (supabase) void supabase.from("comments").insert({ post_id: postId, author_id: me.id, body });
+    },
+    [me]
+  );
+
+  const vote = useCallback(
+    (entryId: string) => {
+      if (votedEntryIds.has(entryId)) return;
+      const next = new Set(votedEntryIds);
+      next.add(entryId);
+      setVoted(next);
+      persist({ voted: [...next] });
+      setEntries((prev) => prev.map((e) => (e.id === entryId ? { ...e, votes: e.votes + 1 } : e)));
+      if (supabase && me) void supabase.from("contest_votes").insert({ entry_id: entryId, user_id: me.id });
+    },
+    [me, persist, votedEntryIds]
+  );
+
+  const enterContest = useCallback(
+    (contestId: string, postId: string) => {
+      if (!me) return;
+      const entry: ContestEntry = { id: `e-${Date.now()}`, contestId, postId, userId: me.id, votes: 0 };
+      setEntries((prev) => [...prev, entry]);
+      if (supabase) void supabase.from("contest_entries").insert({ contest_id: contestId, post_id: postId, user_id: me.id });
+    },
+    [me]
+  );
+
+  const closeContest = useCallback((contestId: string) => {
+    setContests((prev) => prev.map((c) => (c.id === contestId ? { ...c, status: "closed" } : c)));
+    if (supabase) void supabase.from("contests").update({ status: "closed" }).eq("id", contestId);
+  }, []);
+
+  const report = useCallback(
+    (postId: string, reason: string) => {
+      if (supabase && me) void supabase.from("reports").insert({ post_id: postId, reporter_id: me.id, reason });
+    },
+    [me]
+  );
+
+  const block = useCallback(
+    (userId: string) => {
+      setBlocked((prev) => new Set(prev).add(userId));
+      if (supabase && me) void supabase.from("blocks").insert({ blocker_id: me.id, blocked_id: userId });
+    },
+    [me]
+  );
+
+  const value = useMemo<Store>(
+    () => ({
+      profiles, posts, comments, contests, entries, me,
+      liked, saved, following, votedEntryIds, blocked,
+      profileOf: (id) => profiles.find((p) => p.id === id),
+      setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment,
+      vote, enterContest, closeContest, report, block,
+    }),
+    [profiles, posts, comments, contests, entries, me, liked, saved, following, votedEntryIds, blocked,
+     setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment, vote, enterContest, closeContest, report, block]
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore(): Store {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error("useStore must be used within StoreProvider");
+  return ctx;
+}

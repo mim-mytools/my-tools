@@ -1,0 +1,62 @@
+export type Plan = "free" | "member" | "host";
+
+export interface Profile {
+  id: string;
+  name: string;
+  job: string;
+  bio: string;
+  plan: Plan;
+  badges: string[];
+  isSample?: boolean;
+}
+
+export interface ToolTag {
+  maker: string;
+  name: string;
+}
+
+export interface Post {
+  id: string;
+  authorId: string;
+  title: string;
+  description: string;
+  boxMaker: string;
+  boxModel: string;
+  job: string;
+  images: string[]; // URL。空ならプレースホルダー表示
+  hue: number; // プレースホルダー色
+  tools: ToolTag[];
+  likeCount: number;
+  commentCount: number;
+  createdAt: string;
+  isSample?: boolean;
+}
+
+export interface Comment {
+  id: string;
+  postId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface Contest {
+  id: string;
+  title: string;
+  theme: string;
+  kind: "official" | "user";
+  hostName: string;
+  hostId: string;
+  prize: string;
+  deadline: string;
+  status: "open" | "closed";
+  isSample?: boolean;
+}
+
+export interface ContestEntry {
+  id: string;
+  contestId: string;
+  postId: string;
+  userId: string;
+  votes: number;
+}
