@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { Post } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import Avatar from "@/components/Avatar";
+import BadgeChip from "@/components/BadgeChip";
+import { selectedDisplayBadges } from "@/lib/badges";
 
 export function PostVisual({ post }: { post: Post }) {
   if (post.images.length > 0) {
@@ -24,19 +26,25 @@ export function PostVisual({ post }: { post: Post }) {
   );
 }
 
-export function PlanBadge({ plan, badges }: { plan: string; badges: string[] }) {
+export function PlanBadge({
+  plan, badges, displayBadges,
+}: { plan: string; badges: string[]; displayBadges?: string[] }) {
+  const selected = selectedDisplayBadges(badges, displayBadges);
   return (
     <>
-      {plan === "host" && <span className="badge gold">HOST</span>}
+      {plan === "host" && <span className="badge silver">HOST</span>}
       {plan === "member" && <span className="badge member">MEMBER</span>}
-      {badges.includes("FOUNDING MEMBER") && (
-        <span className="badge gold">FOUNDING MEMBER</span>
-      )}
-      {badges
-        .filter((b) => b.startsWith("🏆"))
-        .map((b) => (
-          <span key={b} className="badge gold">{b}</span>
-        ))}
+      {selected.length > 0
+        ? selected.map((b) => <BadgeChip key={b} badge={b} />)
+        : (<>
+            {badges.includes("FOUNDING MEMBER") && (
+              <span className="badge gold">FOUNDING MEMBER</span>
+            )}
+            {badges
+              .filter((b) => b.startsWith("🏆") || b.startsWith("WIN:"))
+              .slice(0, 3)
+              .map((b) => <BadgeChip key={b} badge={b} />)}
+          </>)}
     </>
   );
 }
@@ -60,7 +68,7 @@ export default function PostCard({ post }: { post: Post }) {
           <div>
             <div className="author-name">
               <Link href={`/user/${post.authorId}`}>{author?.name ?? "不明なユーザー"}</Link>
-              {author && <PlanBadge plan={author.plan} badges={author.badges} />}
+              {author && <PlanBadge plan={author.plan} badges={author.badges} displayBadges={author.displayBadges} />}
               {post.isSample && <span className="badge sample">サンプル投稿</span>}
             </div>
             <div className="author-job">

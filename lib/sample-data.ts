@@ -1,9 +1,9 @@
 import type { Comment, Contest, ContestEntry, FollowEdge, Post, Profile } from "./types";
 
 export const SAMPLE_PROFILES: Profile[] = [
-  { id: "sample-kenji", name: "ケンジ", job: "自動車整備士", bio: "整備士歴12年。Snap-on中心に10年かけて揃えた相棒です。", plan: "member", badges: ["FOUNDING MEMBER"], isSample: true },
+  { id: "sample-kenji", name: "ケンジ", job: "自動車整備士", bio: "整備士歴12年。Snap-on中心に10年かけて揃えた相棒です。", plan: "member", badges: ["FOUNDING MEMBER", "WIN:official:R3:crown:第0回 工具箱1段目グランプリ", "WIN:user:R1:trophy:ケンジ杯 ワンオフ工具グランプリ"], displayBadges: ["WIN:official:R3:crown:第0回 工具箱1段目グランプリ", "FOUNDING MEMBER"], isSample: true },
   { id: "sample-taro", name: "タロウ", job: "自動車整備士", bio: "KTC派。収納の美しさにこだわってます。", plan: "free", badges: [], isSample: true },
-  { id: "sample-mika", name: "ミカ", job: "バイク整備士", bio: "二輪整備。KNIPEXのプライヤーが大好き。", plan: "member", badges: [], isSample: true },
+  { id: "sample-mika", name: "ミカ", job: "バイク整備士", bio: "二輪整備。KNIPEXのプライヤーが大好き。", plan: "member", badges: ["WIN:user:R2:wrench:ミカ杯 トルクレンチ自慢"], displayBadges: ["WIN:user:R2:wrench:ミカ杯 トルクレンチ自慢"], isSample: true },
   { id: "sample-dai", name: "ダイスケ", job: "電工", bio: "電気工事士。Weraとベッセルで現場を回してます。", plan: "free", badges: [], isSample: true },
 ];
 
@@ -93,7 +93,7 @@ export const SAMPLE_CONTESTS: Contest[] = [
     theme: "あなたの工具箱の1段目を見せてください",
     kind: "official", hostName: "MiM公式", hostId: "official",
     prize: "Amazonギフト券 3,000円＋優勝バッジ",
-    deadline: "2027-01-31", status: "open", isSample: true,
+    deadline: "2027-01-31", status: "open", rewardBadge: "crown", isSample: true,
   },
   {
     id: "sample-contest-2",

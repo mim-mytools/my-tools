@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import type { Contest, ContestEntry, Plan, Post, Profile, Report } from "@/lib/types";
+import BadgeChip from "@/components/BadgeChip";
+import { REWARD_BADGE_OPTIONS, makeWinBadge, rankForParticipants, rewardBadgeOption } from "@/lib/badges";
 
 const PLAN_LABEL: Record<Plan, string> = { free: "無料", member: "会員", host: "HOST" };
 
@@ -35,6 +37,7 @@ export default function AdminPage() {
   const [cHost, setCHost] = useState("");
   const [cPrize, setCPrize] = useState("Amazonギフト券 3,000円＋優勝バッジ");
   const [cDeadline, setCDeadline] = useState("");
+  const [cRewardBadge, setCRewardBadge] = useState("trophy");
   const [badgeInputs, setBadgeInputs] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -56,6 +59,7 @@ export default function AdminPage() {
         id: String(r.id), name: String(r.name ?? ""), job: String(r.job ?? ""),
         bio: String(r.bio ?? ""), plan: (r.plan as Plan) ?? "free",
         badges: (r.badges as string[]) ?? [],
+        displayBadges: (r.display_badges as string[]) ?? [],
         avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
         isAdmin: r.is_admin === true,
         createdAt: r.created_at ? String(r.created_at) : undefined,
@@ -74,6 +78,7 @@ export default function AdminPage() {
         hostName: String(r.host_name ?? ""), hostId: String(r.host_id ?? ""),
         prize: String(r.prize ?? ""), deadline: String(r.deadline ?? ""),
         status: (r.status as Contest["status"]) ?? "open",
+        rewardBadge: r.reward_badge ? String(r.reward_badge) : undefined,
       })));
       setEntries((es.data ?? []).map((r: Record<string, unknown>) => ({
         id: String(r.id), contestId: String(r.contest_id), postId: String(r.post_id),
@@ -155,7 +160,7 @@ export default function AdminPage() {
     const local: Contest = {
       id: `local-${Date.now()}`, title: cTitle.trim(), theme: cTheme.trim(),
       kind: "official", hostName: cHost.trim() || "MiM公式", hostId: me?.id ?? "",
-      prize: cPrize.trim(), deadline: cDeadline, status: "open",
+      prize: cPrize.trim(), deadline: cDeadline, status: "open", rewardBadge: cRewardBadge,
     };
     if (supabase) {
       const { data, error: e } = await supabase
@@ -164,6 +169,7 @@ export default function AdminPage() {
           title: local.title, theme: local.theme, kind: "official",
           host_id: me?.id ?? null, host_name: local.hostName,
           prize: local.prize, deadline: cDeadline || null, status: "open",
+          reward_badge: cRewardBadge,
         })
         .select("id")
         .single();
@@ -182,23 +188,42 @@ export default function AdminPage() {
   }
 
   async function decideWinner(contest: Contest, entry: ContestEntry) {
-    const badge = `🏆 ${contest.title}`;
     const winner = profiles.find((p) => p.id === entry.userId);
     if (!winner) return;
-    if (!confirm(`「${winner.name}」を優勝者に決定し、バッジ「${badge}」を付与しますか？`)) return;
+    // 参加者数（エントリーした人数）で規模ランクを自動判定。
+    // 公式杯は作成時に選んだ報酬バッジ（金）、ユーザー杯は銀バッジを自動付与。
+    const participants = new Set(
+      entries.filter((e) => e.contestId === contest.id).map((e) => e.userId)
+    ).size;
+    const rank = rankForParticipants(participants);
+    const badge = makeWinBadge(contest.kind, participants, contest.rewardBadge, contest.title);
+    if (!confirm(
+      `「${winner.name}」を優勝者に決定しますか？\n参加者${participants}人 → 規模ランク ${rank.code}（${rank.label}）の優勝バッジを自動付与して大会を終了します。`
+    )) return;
     const badges = winner.badges.includes(badge) ? winner.badges : [...winner.badges, badge];
-    patchProfile(winner.id, { badges });
+    const disp = winner.displayBadges ?? [];
+    const displayBadges = disp.includes(badge) || disp.length >= 3 ? disp : [...disp, badge];
+    patchProfile(winner.id, { badges, displayBadges });
     setContests((prev) => prev.map((c) => (c.id === contest.id ? { ...c, status: "closed" } : c)));
     if (supabase) {
       const sb = supabase;
+      // RPCがあればサーバー側で付与＋終了（規模ランクもサーバーで再計算）
+      const { error } = await sb.rpc("award_contest_winner", {
+        p_contest_id: contest.id, p_entry_id: entry.id,
+      });
+      if (!error) {
+        setNotice(`優勝者を決定し、${rank.code}（${rank.label}）優勝バッジを付与しました。`);
+        return;
+      }
+      // マイグレーション未適用時のフォールバック: 管理者権限で直接更新
       const okBadge = await run("優勝バッジ付与", () =>
-        sb.from("profiles").update({ badges }).eq("id", winner.id));
+        sb.from("profiles").update({ badges, display_badges: displayBadges }).eq("id", winner.id));
       if (okBadge) {
         await run("大会の終了", () =>
           sb.from("contests").update({ status: "closed" }).eq("id", contest.id));
       }
     } else {
-      setNotice("優勝者を決定しました（デモモード：この画面内のみ反映）。");
+      setNotice(`優勝者を決定しました（デモモード：この画面内のみ反映）。${rank.code}（${rank.label}）優勝バッジ付与。`);
     }
   }
 
@@ -244,6 +269,15 @@ export default function AdminPage() {
         <input id="c-host" value={cHost} onChange={(e) => setCHost(e.target.value)} placeholder="例：MiM公式／◯◯杯" />
         <label htmlFor="c-prize">賞品</label>
         <input id="c-prize" value={cPrize} onChange={(e) => setCPrize(e.target.value)} />
+        <label htmlFor="c-reward-badge">報酬バッジ（優勝者に付与・金）</label>
+        <select id="c-reward-badge" value={cRewardBadge} onChange={(e) => setCRewardBadge(e.target.value)}>
+          {REWARD_BADGE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>{o.icon} {o.label}</option>
+          ))}
+        </select>
+        <p className="muted">
+          規模ランクは大会終了時の参加者数で自動判定（R1:10人未満／R2:10人以上／R3:50人以上／R4:100人以上／R5:300人以上）。
+        </p>
         <label htmlFor="c-deadline">締切</label>
         <input id="c-deadline" type="date" value={cDeadline} onChange={(e) => setCDeadline(e.target.value)} />
         <button className="btn" onClick={createContest}>公式杯を作成する</button>
@@ -265,6 +299,13 @@ export default function AdminPage() {
             <div style={{ fontWeight: 700, marginTop: 8 }}>{contest.title}</div>
             <p className="muted">
               テーマ：{contest.theme || "-"}／主催：{contest.hostName || "-"}／賞品：{contest.prize || "-"}
+              <br />
+              報酬バッジ：{contest.kind === "official"
+                ? `${rewardBadgeOption(contest.rewardBadge).icon} ${rewardBadgeOption(contest.rewardBadge).label}（金）`
+                : "🏆 優勝バッジ（銀・自動付与）"}
+              ／現在の参加者 {new Set(list.map((e) => e.userId)).size} 人
+              （このまま終了すると {rankForParticipants(new Set(list.map((e) => e.userId)).size).code}
+              ・{rankForParticipants(new Set(list.map((e) => e.userId)).size).label}）
             </p>
             <label htmlFor={`deadline-${contest.id}`}>締切</label>
             <div style={{ display: "flex", gap: 8 }}>
@@ -336,8 +377,8 @@ export default function AdminPage() {
           <div style={{ marginTop: 8 }}>
             {p.badges.length === 0 && <span className="muted">バッジなし</span>}
             {p.badges.map((b) => (
-              <span key={b} className="badge gold" style={{ marginLeft: 0, marginRight: 6 }}>
-                {b}
+              <span key={b} style={{ display: "inline-flex", alignItems: "center", marginRight: 6, marginBottom: 4 }}>
+                <BadgeChip badge={b} long />
                 <button
                   aria-label={`バッジ「${b}」を削除`}
                   style={{ background: "none", border: "none", color: "inherit", fontWeight: 800, marginLeft: 4, padding: 0 }}

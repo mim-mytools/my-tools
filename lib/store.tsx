@@ -19,6 +19,7 @@ import {
   SAMPLE_PROFILES,
 } from "./sample-data";
 import { supabase } from "./supabase";
+import { makeWinBadge } from "./badges";
 
 interface Store {
   profiles: Profile[];
@@ -44,6 +45,7 @@ interface Store {
   vote: (entryId: string) => void;
   enterContest: (contestId: string, postId: string) => void;
   closeContest: (contestId: string) => void;
+  addContest: (contest: Contest) => void;
   report: (postId: string, reason: string) => void;
   block: (userId: string) => void;
   blocked: Set<string>;
@@ -131,6 +133,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               bio: String(prof.bio ?? base.bio),
               plan: (prof.plan as Profile["plan"]) ?? base.plan,
               badges: (prof.badges as string[]) ?? base.badges,
+              displayBadges: (prof.display_badges as string[]) ?? base.displayBadges ?? [],
               avatarUrl: prof.avatar_url ? String(prof.avatar_url) : undefined,
               isAdmin: prof.is_admin === true,
               createdAt: prof.created_at ? String(prof.created_at) : base.createdAt,
@@ -196,6 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               bio: String(mine.bio ?? prev.bio),
               plan: (mine.plan as Profile["plan"]) ?? prev.plan,
               badges: (mine.badges as string[]) ?? prev.badges,
+              displayBadges: (mine.display_badges as string[]) ?? prev.displayBadges ?? [],
               avatarUrl: mine.avatar_url ? String(mine.avatar_url) : undefined,
               isAdmin: mine.is_admin === true,
               createdAt: mine.created_at ? String(mine.created_at) : prev.createdAt,
@@ -208,6 +212,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               id: String(r.id), name: String(r.name ?? ""), job: String(r.job ?? ""),
               bio: String(r.bio ?? ""), plan: (r.plan as Profile["plan"]) ?? "free",
               badges: (r.badges as string[]) ?? [],
+              displayBadges: (r.display_badges as string[]) ?? [],
               avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
               isAdmin: r.is_admin === true,
               createdAt: r.created_at ? String(r.created_at) : undefined,
@@ -239,6 +244,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               hostName: String(r.host_name ?? ""), hostId: String(r.host_id ?? ""),
               prize: String(r.prize ?? ""), deadline: String(r.deadline ?? ""),
               status: (r.status as Contest["status"]) ?? "open",
+              rewardBadge: r.reward_badge ? String(r.reward_badge) : undefined,
             })),
             ...prev.filter((c) => c.isSample),
           ]);
@@ -386,9 +392,61 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const closeContest = useCallback((contestId: string) => {
+    const contest = contests.find((c) => c.id === contestId);
+    const list = entries.filter((e) => e.contestId === contestId).sort((a, b) => b.votes - a.votes);
+    const winnerEntry = list[0];
     setContests((prev) => prev.map((c) => (c.id === contestId ? { ...c, status: "closed" } : c)));
-    if (supabase) void supabase.from("contests").update({ status: "closed" }).eq("id", contestId);
-  }, []);
+    if (contest && winnerEntry) {
+      // 参加者数（エントリーした人数）で規模ランクを自動判定して優勝バッジ付与。
+      // 公式杯は作成時に選んだ報酬バッジ（金）、ユーザー杯は銀バッジを自動付与。
+      const participants = new Set(list.map((e) => e.userId)).size;
+      const badge = makeWinBadge(contest.kind, participants, contest.rewardBadge, contest.title);
+      const awardLocal = (prof: Profile): Profile => {
+        const badges = prof.badges.includes(badge) ? prof.badges : [...prof.badges, badge];
+        const disp = prof.displayBadges ?? [];
+        const displayBadges = disp.includes(badge) || disp.length >= 3 ? disp : [...disp, badge];
+        return { ...prof, badges, displayBadges };
+      };
+      setProfiles((prev) => prev.map((p) => (p.id === winnerEntry.userId ? awardLocal(p) : p)));
+      setMeState((prev) => {
+        if (!prev || prev.id !== winnerEntry.userId) return prev;
+        const next = awardLocal(prev);
+        persist({ me: next });
+        return next;
+      });
+    }
+    if (supabase) {
+      const sb = supabase;
+      void (async () => {
+        // RPCがあればサーバー側で優勝者確定＋バッジ付与＋終了まで行う
+        // （主催者が他人のプロフィールを直接更新できないため）。
+        const { error } = await sb.rpc("award_contest_winner", { p_contest_id: contestId });
+        if (error) {
+          // マイグレーション未適用時のフォールバック: 終了のみ反映
+          await sb.from("contests").update({ status: "closed" }).eq("id", contestId);
+        }
+      })();
+    }
+  }, [contests, entries, persist]);
+
+  const addContest = useCallback((contest: Contest) => {
+    setContests((prev) => [contest, ...prev]);
+    if (supabase && me) {
+      void (async () => {
+        const row: Record<string, unknown> = {
+          title: contest.title, theme: contest.theme, kind: contest.kind,
+          host_id: me.id, host_name: contest.hostName,
+          prize: contest.prize, deadline: contest.deadline || null, status: "open",
+        };
+        // reward_badgeは公式杯のみ（ユーザー杯は銀バッジ自動付与）
+        if (contest.kind === "official" && contest.rewardBadge) row.reward_badge = contest.rewardBadge;
+        const { data, error } = await supabase.from("contests").insert(row).select("id").single();
+        if (!error && data) {
+          setContests((prev) => prev.map((c) => (c.id === contest.id ? { ...c, id: String(data.id) } : c)));
+        }
+      })();
+    }
+  }, [me]);
 
   const report = useCallback(
     (postId: string, reason: string) => {
@@ -421,10 +479,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           .map((e) => profiles.find((p) => p.id === e.followerId))
           .filter((p): p is Profile => !!p),
       setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment,
-      vote, enterContest, closeContest, report, block,
+      vote, enterContest, closeContest, addContest, report, block,
     }),
     [profiles, posts, comments, contests, entries, me, liked, saved, following, followEdges, votedEntryIds, blocked,
-     setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment, vote, enterContest, closeContest, report, block]
+     setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment, vote, enterContest, closeContest, addContest, report, block]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

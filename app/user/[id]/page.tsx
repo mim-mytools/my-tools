@@ -8,6 +8,7 @@ import type { Profile } from "@/lib/types";
 import PostCard, { PlanBadge } from "@/components/PostCard";
 import Avatar from "@/components/Avatar";
 import FollowCounts from "@/components/FollowList";
+import BadgeChip from "@/components/BadgeChip";
 
 export default function UserProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -40,6 +41,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
             bio: String(data.bio ?? ""),
             plan: (data.plan as Profile["plan"]) ?? "free",
             badges: (data.badges as string[]) ?? [],
+            displayBadges: (data.display_badges as string[]) ?? [],
             avatarUrl: data.avatar_url ? String(data.avatar_url) : undefined,
             createdAt: data.created_at ? String(data.created_at) : undefined,
           });
@@ -80,7 +82,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
           <div>
             <div className="author-name" style={{ fontSize: 19 }}>
               {profile.name}
-              <PlanBadge plan={profile.plan} badges={profile.badges} />
+              <PlanBadge plan={profile.plan} badges={profile.badges} displayBadges={profile.displayBadges} />
               {profile.isSample && <span className="badge sample">サンプル</span>}
             </div>
             <div className="author-job">
@@ -108,6 +110,15 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
           <p className="muted" style={{ marginTop: 16 }}>
             フォローするには<Link href="/login" style={{ textDecoration: "underline" }}>無料登録</Link>が必要です。
           </p>
+        )}
+
+        {profile.badges.length > 0 && (
+          <>
+            <h2>獲得バッジ</h2>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {profile.badges.map((b) => <BadgeChip key={b} badge={b} long />)}
+            </div>
+          </>
         )}
 
         <h2>{profile.name}さんの投稿</h2>

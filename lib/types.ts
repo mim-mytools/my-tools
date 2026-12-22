@@ -7,6 +7,7 @@ export interface Profile {
   bio: string;
   plan: Plan;
   badges: string[];
+  displayBadges?: string[]; // 名前の下に表示する選択バッジ（最大3）
   avatarUrl?: string;
   isAdmin?: boolean;
   createdAt?: string;
@@ -66,6 +67,7 @@ export interface Contest {
   prize: string;
   deadline: string;
   status: "open" | "closed";
+  rewardBadge?: string; // 公式杯のみ: 作成時に選ぶ報酬バッジ種別
   isSample?: boolean;
 }
 

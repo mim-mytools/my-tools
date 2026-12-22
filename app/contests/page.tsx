@@ -1,13 +1,37 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { rankForParticipants, rewardBadgeOption } from "@/lib/badges";
 import { useStore } from "@/lib/store";
 import { PostVisual } from "@/components/PostCard";
 
 export default function ContestsPage() {
-  const { contests, entries, posts, me, votedEntryIds, vote, enterContest, closeContest, profileOf } =
+  const { contests, entries, posts, me, votedEntryIds, vote, enterContest, closeContest, addContest, profileOf } =
     useStore();
   const myPosts = me ? posts.filter((p) => p.authorId === me.id) : [];
+  const [showHostForm, setShowHostForm] = useState(false);
+  const [hTitle, setHTitle] = useState("");
+  const [hTheme, setHTheme] = useState("");
+  const [hPrize, setHPrize] = useState("優勝バッジ（銀）");
+  const [hDeadline, setHDeadline] = useState("");
+  const [hostError, setHostError] = useState("");
+
+  function createUserContest() {
+    if (!me) return;
+    if (!hTitle.trim()) {
+      setHostError("大会タイトルを入力してください。");
+      return;
+    }
+    // ユーザー杯はバッジ選択なし。終了時に銀の優勝バッジ（規模ランク付き）が自動付与される。
+    addContest({
+      id: `local-${Date.now()}`, title: hTitle.trim(), theme: hTheme.trim(),
+      kind: "user", hostName: me.name, hostId: me.id,
+      prize: hPrize.trim() || "優勝バッジ（銀）", deadline: hDeadline, status: "open",
+    });
+    setHTitle(""); setHTheme(""); setHDeadline(""); setHostError("");
+    setShowHostForm(false);
+  }
 
   return (
     <main className="page">
@@ -54,6 +78,12 @@ export default function ContestsPage() {
               {" "}／ 賞品：{contest.prize}
               <br />
               締め切り：{contest.deadline}
+              <br />
+              優勝バッジ：{contest.kind === "official"
+                ? `${rewardBadgeOption(contest.rewardBadge).icon} ${rewardBadgeOption(contest.rewardBadge).label}（金）`
+                : "🏆 優勝バッジ（銀）"}
+              ／規模ランクは参加者数で自動判定
+              （現在 {new Set(contestEntries.map((e) => e.userId)).size} 人 → {rankForParticipants(new Set(contestEntries.map((e) => e.userId)).size).code}・{rankForParticipants(new Set(contestEntries.map((e) => e.userId)).size).label}）
             </p>
 
             {winner && (
@@ -119,7 +149,7 @@ export default function ContestsPage() {
                     <button
                       className="btn sub"
                       onClick={() => {
-                        if (confirm("大会を締め切って優勝者を確定しますか？")) closeContest(contest.id);
+                        if (confirm("大会を締め切って優勝者を確定しますか？優勝者には参加者数に応じた規模ランクの優勝バッジが自動付与されます。")) closeContest(contest.id);
                       }}
                     >
                       締め切って優勝者を確定する
@@ -172,8 +202,32 @@ export default function ContestsPage() {
       <p className="muted">
         HOSTプラン（月額2,980円）では、自分の名前を冠した「◯◯杯」を主催できます。
         公式杯（招待制）の優勝バッジは金、ユーザー杯は銀で格分けされます。
+        規模ランクは参加者数で自動判定（R1:10人未満／R2:10人以上／R3:50人以上／R4:100人以上／R5:300人以上）。
         <Link href="/plans" style={{ textDecoration: "underline" }}>プラン詳細</Link>
       </p>
+      {me?.plan === "host" ? (
+        showHostForm ? (
+          <section className="plan-card">
+            <div style={{ fontWeight: 700 }}>ユーザー杯を主催する</div>
+            <p className="muted">優勝者には終了時に銀の優勝バッジ（大会タイトル＋規模ランク付き）が自動付与されます。</p>
+            {hostError && <p style={{ color: "#ff8a9b", fontSize: 13 }}>{hostError}</p>}
+            <label htmlFor="h-title">タイトル</label>
+            <input id="h-title" value={hTitle} onChange={(e) => setHTitle(e.target.value)} placeholder="例：◯◯杯 工具箱1段目グランプリ" />
+            <label htmlFor="h-theme">テーマ</label>
+            <input id="h-theme" value={hTheme} onChange={(e) => setHTheme(e.target.value)} placeholder="例：自慢の1段目を見せてください" />
+            <label htmlFor="h-prize">賞品</label>
+            <input id="h-prize" value={hPrize} onChange={(e) => setHPrize(e.target.value)} />
+            <label htmlFor="h-deadline">締切</label>
+            <input id="h-deadline" type="date" value={hDeadline} onChange={(e) => setHDeadline(e.target.value)} />
+            <button className="btn" onClick={createUserContest}>大会を作成する</button>
+            <button className="btn sub" onClick={() => setShowHostForm(false)}>キャンセル</button>
+          </section>
+        ) : (
+          <button className="btn" onClick={() => setShowHostForm(true)}>ユーザー杯を主催する</button>
+        )
+      ) : (
+        <p className="muted">主催はHOSTプランの特典です。</p>
+      )}
     </main>
   );
 }

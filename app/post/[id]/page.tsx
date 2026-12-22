@@ -64,7 +64,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
             <div>
               <div className="author-name">
                 <Link href={`/user/${post.authorId}`}>{author?.name ?? "不明なユーザー"}</Link>
-                {author && <PlanBadge plan={author.plan} badges={author.badges} />}
+                {author && <PlanBadge plan={author.plan} badges={author.badges} displayBadges={author.displayBadges} />}
                 {post.isSample && <span className="badge sample">サンプル投稿</span>}
               </div>
               <div className="author-job">
@@ -164,7 +164,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               <div>
                 <div className="author-name" style={{ fontSize: 13 }}>
                   <Link href={`/user/${c.authorId}`}>{ca?.name ?? "ユーザー"}</Link>
-                  {ca && <PlanBadge plan={ca.plan} badges={ca.badges} />}
+                  {ca && <PlanBadge plan={ca.plan} badges={ca.badges} displayBadges={ca.displayBadges} />}
                 </div>
                 <p className="post-desc" style={{ fontSize: 14 }}>{c.body}</p>
               </div>

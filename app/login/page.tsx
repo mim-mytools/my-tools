@@ -91,6 +91,7 @@ export default function LoginPage() {
             bio: prof?.bio ?? "",
             plan: prof?.plan ?? "free",
             badges: prof?.badges ?? [],
+            displayBadges: prof?.display_badges ?? [],
             avatarUrl: prof?.avatar_url ?? undefined,
             isAdmin: prof?.is_admin === true,
             createdAt: prof?.created_at ?? undefined,

@@ -73,6 +73,14 @@ img.avatar { object-fit: cover; }
 .badge.silver { background: var(--silver); color: #14171a; }
 .badge.member { background: #3a3f47; color: #fff; border: 1px solid var(--accent); }
 .badge.sample { background: transparent; color: var(--sub); border: 1px solid var(--line); }
+/* 優勝バッジ規模ランク: R1(10人未満)はしょぼく、上がるほど装飾が増える */
+.badge.win { white-space: nowrap; }
+.badge.win-r1 { background: transparent; color: var(--sub); border: 1px dashed var(--line); font-weight: 400; }
+.badge.win-r2 { opacity: .85; }
+.badge.win-r3 { box-shadow: 0 0 0 1px rgba(255,255,255,.35) inset; }
+.badge.win-r4 { box-shadow: 0 0 0 1px rgba(255,255,255,.55) inset, 0 1px 6px rgba(0,0,0,.45); letter-spacing: .08em; }
+.badge.gold.win-r5 { background: linear-gradient(120deg, #f6d365, #d4af37 55%, #fff3b0); box-shadow: 0 0 0 1px #fff8dc inset, 0 2px 10px rgba(212,175,55,.55); letter-spacing: .1em; }
+.badge.silver.win-r5 { background: linear-gradient(120deg, #e8edf2, #aeb8c2 55%, #ffffff); box-shadow: 0 0 0 1px #ffffff inset, 0 2px 10px rgba(200,210,220,.5); letter-spacing: .1em; }
 .post-title { font-size: 16px; font-weight: 700; margin: 10px 0 6px; }
 .post-desc { font-size: 14px; line-height: 1.7; color: #e6e6e6; }
 .actions { display: flex; gap: 18px; margin-top: 12px; }

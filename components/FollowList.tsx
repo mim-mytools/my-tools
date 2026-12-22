@@ -57,7 +57,7 @@ export default function FollowCounts({ userId }: { userId: string }) {
                     <span style={{ minWidth: 0 }}>
                       <span className="author-name">
                         {p.name}
-                        <PlanBadge plan={p.plan} badges={p.badges} />
+                        <PlanBadge plan={p.plan} badges={p.badges} displayBadges={p.displayBadges} />
                         {p.isSample && <span className="badge sample">サンプル</span>}
                       </span>
                       <span className="author-job" style={{ display: "block" }}>{p.job}</span>
