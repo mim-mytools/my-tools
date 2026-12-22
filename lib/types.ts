@@ -7,6 +7,7 @@ export interface Profile {
   bio: string;
   plan: Plan;
   badges: string[];
+  avatarUrl?: string;
   isSample?: boolean;
 }
 

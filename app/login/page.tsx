@@ -6,6 +6,32 @@ import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import { JOBS } from "@/lib/sample-data";
 
+function toJapaneseError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("email not confirmed")) {
+    return "メールアドレスの確認が完了していません。登録時に送られた確認メールのリンクを開いてから、もう一度ログインしてください。メールが届いていない場合は、下のボタンから再送できます。";
+  }
+  if (m.includes("invalid login credentials")) {
+    return "メールアドレスまたはパスワードが違います。入力内容を確認してください。";
+  }
+  if (m.includes("user already registered") || m.includes("already been registered")) {
+    return "このメールアドレスはすでに登録されています。ログインタブからログインしてください。";
+  }
+  if (m.includes("password should be at least") || m.includes("password is too short")) {
+    return "パスワードが短すぎます。6文字以上で設定してください。";
+  }
+  if (m.includes("invalid email") || m.includes("unable to validate email")) {
+    return "メールアドレスの形式が正しくありません。";
+  }
+  if (m.includes("email rate limit") || m.includes("too many requests") || m.includes("rate limit")) {
+    return "短時間に操作が集中しています。少し時間をおいてから、もう一度お試しください。";
+  }
+  if (m.includes("network") || m.includes("fetch")) {
+    return "通信に失敗しました。電波の良い場所で、もう一度お試しください。";
+  }
+  return "エラーが発生しました。時間をおいて、もう一度お試しください。";
+}
+
 export default function LoginPage() {
   const { setMe } = useStore();
   const router = useRouter();
@@ -16,10 +42,30 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [needsConfirm, setNeedsConfirm] = useState(false);
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+
+  async function resendConfirm() {
+    if (!supabase || !email.trim()) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const { error: e } = await supabase.auth.resend({ type: "signup", email: email.trim() });
+      if (e) throw e;
+      setNotice("確認メールを再送しました。メール内のリンクを開いてからログインしてください。");
+    } catch (e) {
+      setError(toJapaneseError(e instanceof Error ? e.message : ""));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit() {
     setError("");
+    setNotice("");
+    setNeedsConfirm(false);
     setBusy(true);
     try {
       if (supabase) {
@@ -45,6 +91,7 @@ export default function LoginPage() {
             bio: prof?.bio ?? "",
             plan: prof?.plan ?? "free",
             badges: prof?.badges ?? [],
+            avatarUrl: prof?.avatar_url ?? undefined,
           });
         }
       } else {
@@ -61,7 +108,14 @@ export default function LoginPage() {
       }
       router.push("/me");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "エラーが発生しました。");
+      const msg = e instanceof Error ? e.message : "";
+      // 自前で投げた日本語メッセージはそのまま表示する
+      if (/[ぁ-んァ-ヶ一-龠]/.test(msg)) {
+        setError(msg);
+      } else {
+        setError(toJapaneseError(msg));
+        if (msg.toLowerCase().includes("email not confirmed")) setNeedsConfirm(true);
+      }
     } finally {
       setBusy(false);
     }
@@ -113,6 +167,12 @@ export default function LoginPage() {
       />
 
       {error && <p style={{ color: "#ff8a9b", fontSize: 13, marginTop: 14, lineHeight: 1.7 }}>{error}</p>}
+      {notice && <p style={{ color: "#8fd6a4", fontSize: 13, marginTop: 14, lineHeight: 1.7 }}>{notice}</p>}
+      {needsConfirm && supabase && (
+        <button className="btn sub" disabled={busy || !email.trim()} onClick={resendConfirm}>
+          確認メールを再送する
+        </button>
+      )}
       <button className="btn" disabled={busy} onClick={submit}>
         {busy ? "処理中…" : mode === "signup" ? "登録する" : "ログインする"}
       </button>

@@ -5,12 +5,17 @@ import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import PostCard, { PlanBadge } from "@/components/PostCard";
+import Avatar from "@/components/Avatar";
 
 export default function MyPage() {
   const { me, setMe, posts, following, saved } = useStore();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState("");
+  const [avatarError, setAvatarError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   if (!me) {
     return (
@@ -31,20 +36,69 @@ export default function MyPage() {
   const myPosts = posts.filter((p) => p.authorId === me.id);
   const planLabel = me.plan === "host" ? "HOSTプラン" : me.plan === "member" ? "会員プラン" : "無料プラン";
 
+  function pickAvatar(file: File | null) {
+    setAvatarError("");
+    setAvatarFile(null);
+    setAvatarPreview("");
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("画像ファイルを選んでください。");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarError("画像は5MB以下にしてください。");
+      return;
+    }
+    setAvatarFile(file);
+    const reader = new FileReader();
+    reader.onload = () => setAvatarPreview(String(reader.result ?? ""));
+    reader.readAsDataURL(file);
+  }
+
   async function saveProfile() {
-    const updated = { ...me!, name: name.trim() || me!.name, bio };
-    setMe(updated);
-    setEditing(false);
-    if (supabase) await supabase.from("profiles").update({ name: updated.name, bio }).eq("id", me!.id);
+    setAvatarError("");
+    setSaving(true);
+    try {
+      let avatarUrl = me!.avatarUrl;
+      if (avatarFile) {
+        if (supabase) {
+          const ext = (avatarFile.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+          const path = `avatars/${me!.id}-${Date.now()}.${ext}`;
+          const { error: upErr } = await supabase.storage
+            .from("post-images")
+            .upload(path, avatarFile, { contentType: avatarFile.type });
+          if (upErr) throw new Error("画像のアップロードに失敗しました。もう一度お試しください。");
+          avatarUrl = supabase.storage.from("post-images").getPublicUrl(path).data.publicUrl;
+        } else {
+          avatarUrl = avatarPreview || avatarUrl;
+        }
+      }
+      const updated = { ...me!, name: name.trim() || me!.name, bio, avatarUrl };
+      setMe(updated);
+      setEditing(false);
+      setAvatarFile(null);
+      setAvatarPreview("");
+      if (supabase) {
+        await supabase
+          .from("profiles")
+          .update({ name: updated.name, bio, avatar_url: avatarUrl ?? null })
+          .eq("id", me!.id);
+      }
+    } catch (e) {
+      setAvatarError(e instanceof Error ? e.message : "保存に失敗しました。");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <main>
       <div className="page" style={{ paddingBottom: 0 }}>
         <div className="author-row">
-          <div className="avatar" style={{ width: 56, height: 56, fontSize: 22 }}>
-            {me.name.slice(0, 1)}
-          </div>
+          <Avatar
+            profile={avatarPreview ? { ...me, avatarUrl: avatarPreview } : me}
+            style={{ width: 56, height: 56, fontSize: 22 }}
+          />
           <div>
             <div className="author-name" style={{ fontSize: 18 }}>
               {me.name}
@@ -62,12 +116,34 @@ export default function MyPage() {
 
         {editing ? (
           <>
+            <label htmlFor="edit-avatar">プロフィール画像（全プランで変更できます）</label>
+            <input
+              id="edit-avatar"
+              type="file"
+              accept="image/*"
+              onChange={(e) => pickAvatar(e.target.files?.[0] ?? null)}
+            />
+            {avatarError && (
+              <p style={{ color: "#ff8a9b", fontSize: 13, marginTop: 8 }}>{avatarError}</p>
+            )}
             <label htmlFor="edit-name">表示名</label>
             <input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} />
             <label htmlFor="edit-bio">自己紹介</label>
             <textarea id="edit-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} />
-            <button className="btn" onClick={saveProfile}>保存する</button>
-            <button className="btn sub" onClick={() => setEditing(false)}>キャンセル</button>
+            <button className="btn" disabled={saving} onClick={saveProfile}>
+              {saving ? "保存中…" : "保存する"}
+            </button>
+            <button
+              className="btn sub"
+              onClick={() => {
+                setEditing(false);
+                setAvatarFile(null);
+                setAvatarPreview("");
+                setAvatarError("");
+              }}
+            >
+              キャンセル
+            </button>
           </>
         ) : (
           <>

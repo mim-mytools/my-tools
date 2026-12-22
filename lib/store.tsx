@@ -94,6 +94,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               id: String(r.id), name: String(r.name ?? ""), job: String(r.job ?? ""),
               bio: String(r.bio ?? ""), plan: (r.plan as Profile["plan"]) ?? "free",
               badges: (r.badges as string[]) ?? [],
+              avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
             })),
             ...prev.filter((p) => p.isSample),
           ]);

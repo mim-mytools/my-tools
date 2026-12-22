@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { Post } from "@/lib/types";
 import { useStore } from "@/lib/store";
+import Avatar from "@/components/Avatar";
 
 export function PostVisual({ post }: { post: Post }) {
   if (post.images.length > 0) {
@@ -48,7 +49,7 @@ export default function PostCard({ post }: { post: Post }) {
       </Link>
       <div className="card-body">
         <div className="author-row">
-          <div className="avatar">{author?.name.slice(0, 1) ?? "?"}</div>
+          <Avatar profile={author} />
           <div>
             <div className="author-name">
               {author?.name ?? "不明なユーザー"}

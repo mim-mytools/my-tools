@@ -4,6 +4,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { PlanBadge, PostVisual } from "@/components/PostCard";
+import Avatar from "@/components/Avatar";
 
 function purchaseLinks(maker: string, name: string) {
   const q = encodeURIComponent(`${maker} ${name}`);
@@ -57,7 +58,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
         )}
         <div className="card-body">
           <div className="author-row">
-            <div className="avatar">{author?.name.slice(0, 1) ?? "?"}</div>
+            <Avatar profile={author} />
             <div>
               <div className="author-name">
                 {author?.name}
@@ -155,9 +156,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
           const ca = profileOf(c.authorId);
           return (
             <div key={c.id} style={{ display: "flex", gap: 10, marginBottom: 14 }}>
-              <div className="avatar" style={{ width: 32, height: 32, fontSize: 13 }}>
-                {ca?.name.slice(0, 1) ?? "?"}
-              </div>
+              <Avatar profile={ca} style={{ width: 32, height: 32, fontSize: 13 }} />
               <div>
                 <div className="author-name" style={{ fontSize: 13 }}>
                   {ca?.name ?? "ユーザー"}

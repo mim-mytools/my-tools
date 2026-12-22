@@ -62,6 +62,7 @@ label { display: block; font-size: 13px; color: var(--sub); margin: 16px 0 6px; 
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 15px; flex-shrink: 0;
 }
+img.avatar { object-fit: cover; }
 .author-name { font-weight: 700; font-size: 14px; }
 .author-job { font-size: 12px; color: var(--sub); }
 .badge {
