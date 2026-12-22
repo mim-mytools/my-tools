@@ -5,6 +5,7 @@ import Link from "next/link";
 import { rankForParticipants, rewardBadgeOption } from "@/lib/badges";
 import { useStore } from "@/lib/store";
 import { PostVisual } from "@/components/PostCard";
+import BadgeIcon from "@/components/BadgeIcon";
 
 export default function ContestsPage() {
   const { contests, entries, posts, me, votedEntryIds, vote, enterContest, closeContest, addContest, profileOf } =
@@ -79,16 +80,23 @@ export default function ContestsPage() {
               <br />
               締め切り：{contest.deadline}
               <br />
-              優勝バッジ：{contest.kind === "official"
-                ? `${rewardBadgeOption(contest.rewardBadge).icon} ${rewardBadgeOption(contest.rewardBadge).label}（金）`
-                : "🏆 優勝バッジ（銀）"}
+              優勝バッジ：
+              <BadgeIcon
+                design={contest.kind === "official" ? rewardBadgeOption(contest.rewardBadge).value : "trophy"}
+                material={contest.kind === "official" ? "gold" : "silver"}
+                rank={3}
+                size={26}
+              />{" "}
+              {contest.kind === "official"
+                ? `${rewardBadgeOption(contest.rewardBadge).label}（金）`
+                : "優勝バッジ（銀）"}
               ／規模ランクは参加者数で自動判定
               （現在 {new Set(contestEntries.map((e) => e.userId)).size} 人 → {rankForParticipants(new Set(contestEntries.map((e) => e.userId)).size).code}・{rankForParticipants(new Set(contestEntries.map((e) => e.userId)).size).label}）
             </p>
 
             {winner && (
               <div className="notice" style={{ marginTop: 14 }}>
-                🏆 優勝：{posts.find((p) => p.id === winner.postId)?.title ?? "エントリー作品"}
+                優勝：{posts.find((p) => p.id === winner.postId)?.title ?? "エントリー作品"}
                 （{winner.votes}票）
               </div>
             )}
@@ -149,10 +157,15 @@ export default function ContestsPage() {
                     <button
                       className="btn sub"
                       onClick={() => {
-                        if (confirm("大会を締め切って優勝者を確定しますか？優勝者には参加者数に応じた規模ランクの優勝バッジが自動付与されます。")) closeContest(contest.id);
+                        const msg = contestEntries.length === 0
+                          ? "エントリーが無いため、優勝バッジなしで大会を終了しますか？"
+                          : "大会を締め切って優勝者を確定しますか？締切前でも、その時点の参加者数・票数で最多票の優勝者を確定し、規模ランクの優勝バッジを自動付与します。";
+                        if (confirm(msg)) closeContest(contest.id);
                       }}
                     >
-                      締め切って優勝者を確定する
+                      {contestEntries.length === 0
+                        ? "エントリーなしで終了する（バッジなし）"
+                        : "締め切って優勝者を確定する"}
                     </button>
                   </>
                 ) : alreadyEntered ? (

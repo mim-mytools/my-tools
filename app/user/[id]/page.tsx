@@ -8,7 +8,7 @@ import type { Profile } from "@/lib/types";
 import PostCard, { PlanBadge } from "@/components/PostCard";
 import Avatar from "@/components/Avatar";
 import FollowCounts from "@/components/FollowList";
-import BadgeChip from "@/components/BadgeChip";
+import { BadgeCollectionCard } from "@/components/BadgeChip";
 
 export default function UserProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -115,8 +115,8 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
         {profile.badges.length > 0 && (
           <>
             <h2>獲得バッジ</h2>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {profile.badges.map((b) => <BadgeChip key={b} badge={b} long />)}
+            <div className="badge-case-grid">
+              {profile.badges.map((b) => <BadgeCollectionCard key={b} badge={b} />)}
             </div>
           </>
         )}

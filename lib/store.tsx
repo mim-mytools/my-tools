@@ -480,12 +480,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (supabase) {
       const sb = supabase;
       void (async () => {
-        // RPCがあればサーバー側で優勝者確定＋バッジ付与＋終了まで行う
+        if (!contest || !winnerEntry) {
+          // エントリーが無い場合のみ、バッジなしで終了
+          await sb.from("contests").update({ status: "closed" }).eq("id", contestId);
+          return;
+        }
+        // RPCでサーバー側で優勝者確定＋バッジ付与＋終了まで行う
         // （主催者が他人のプロフィールを直接更新できないため）。
         const { error } = await sb.rpc("award_contest_winner", { p_contest_id: contestId });
         if (error) {
-          // マイグレーション未適用時のフォールバック: 終了のみ反映
-          await sb.from("contests").update({ status: "closed" }).eq("id", contestId);
+          // 付与できていないのに終了だけしない。画面も開催中に戻す
+          // （バッジ未付与のまま閉じる事故防止。管理ページから救済可能）
+          setContests((prev) => prev.map((c) => (c.id === contestId ? { ...c, status: "open" } : c)));
         }
       })();
     }

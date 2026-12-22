@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import PostCard, { PlanBadge } from "@/components/PostCard";
 import Avatar from "@/components/Avatar";
 import FollowCounts from "@/components/FollowList";
-import BadgeChip from "@/components/BadgeChip";
+import { BadgeCollectionCard } from "@/components/BadgeChip";
 
 export default function MyPage() {
   const { me, setMe, posts, saved } = useStore();
@@ -215,27 +215,15 @@ export default function MyPage() {
               公式杯優勝は金、ユーザー杯優勝は銀。規模ランクは R1（10人未満）〜R5（300人以上）です。
             </p>
             {badgeNotice && <p style={{ color: "#ff8a9b", fontSize: 13 }}>{badgeNotice}</p>}
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
-              {me.badges.map((b) => {
-                const selected = (me.displayBadges ?? []).includes(b);
-                return (
-                  <button
-                    key={b}
-                    onClick={() => toggleDisplayBadge(b)}
-                    aria-pressed={selected}
-                    style={{
-                      textAlign: "left", background: "var(--card)", cursor: "pointer",
-                      border: selected ? "1px solid var(--gold)" : "1px solid var(--line)",
-                      borderRadius: 12, padding: "10px 12px", color: "inherit",
-                    }}
-                  >
-                    <BadgeChip badge={b} long />
-                    <span className="muted" style={{ marginLeft: 8 }}>
-                      {selected ? "表示中（タップで外す）" : "タップで表示"}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="badge-case-grid">
+              {me.badges.map((b) => (
+                <BadgeCollectionCard
+                  key={b}
+                  badge={b}
+                  selected={(me.displayBadges ?? []).includes(b)}
+                  onClick={() => toggleDisplayBadge(b)}
+                />
+              ))}
             </div>
           </>
         )}

@@ -156,3 +156,57 @@ img.avatar { object-fit: cover; }
   display: flex; align-items: center; gap: 12px; padding: 11px 2px;
   border-bottom: 1px solid var(--line);
 }
+
+/* SVGバッジ（ジムバッジ風エンブレム） */
+.badge-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--line);
+  border-radius: 999px; padding: 1px 8px 1px 2px; margin-left: 6px;
+  font-size: 10px; font-weight: 700; letter-spacing: .05em; color: var(--text);
+  vertical-align: middle; white-space: nowrap;
+}
+.badge-plan {
+  display: inline-flex; align-items: center; gap: 4px;
+  border-radius: 999px; padding: 1px 8px 1px 2px; margin-left: 6px;
+  font-size: 10px; font-weight: 700; letter-spacing: .05em; vertical-align: middle;
+}
+.badge-plan.host { background: rgba(192,198,204,.16); border: 1px solid rgba(192,198,204,.55); color: #e8edf2; }
+.badge-plan.member { background: #3a3f47; border: 1px solid var(--accent); color: #fff; }
+.badge-case-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px; margin-top: 12px;
+}
+.badge-case {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  gap: 5px; text-align: center; padding: 18px 10px 13px; border-radius: 16px;
+  background: radial-gradient(120% 90% at 50% 0%, #2b2f37 0%, #17191e 62%, #101114 100%);
+  border: 1px solid var(--line); color: inherit; font-family: inherit;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 6px 16px rgba(0,0,0,.35);
+}
+button.badge-case { cursor: pointer; }
+.badge-case.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset, 0 6px 18px rgba(212,175,55,.22); }
+.badge-case-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 96px; height: 96px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, rgba(255,255,255,.10), rgba(0,0,0,.42) 72%);
+  border: 1px solid rgba(255,255,255,.08);
+  box-shadow: inset 0 2px 10px rgba(0,0,0,.65);
+}
+.badge-case-title { font-size: 13px; font-weight: 700; line-height: 1.45; }
+.badge-case-sub { font-size: 11px; color: var(--sub); line-height: 1.5; }
+.badge-case-state { font-size: 11px; color: var(--gold); font-weight: 700; }
+.badge-case-check {
+  position: absolute; top: 8px; right: 8px; width: 22px; height: 22px;
+  border-radius: 50%; border: 1px solid var(--line); background: rgba(0,0,0,.35);
+  color: #1a1400; font-size: 13px; font-weight: 800; line-height: 21px;
+}
+.badge-case-check.on { background: var(--gold); border-color: var(--gold); }
+.reward-badge-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
+.reward-badge-option {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 12px 4px 9px; border-radius: 14px; cursor: pointer;
+  background: radial-gradient(120% 90% at 50% 0%, #2b2f37 0%, #14161a 100%);
+  border: 1px solid var(--line); color: var(--sub); font-size: 11px; font-weight: 700;
+  font-family: inherit;
+}
+.reward-badge-option.selected { border-color: var(--gold); color: var(--text); box-shadow: 0 0 0 1px var(--gold) inset; }

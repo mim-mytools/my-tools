@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import type { Contest, ContestEntry, Plan, Post, Profile, Report } from "@/lib/types";
 import BadgeChip from "@/components/BadgeChip";
+import BadgeIcon from "@/components/BadgeIcon";
 import { REWARD_BADGE_OPTIONS, makeWinBadge, rankForParticipants, rewardBadgeOption } from "@/lib/badges";
 
 const PLAN_LABEL: Record<Plan, string> = { free: "無料", member: "会員", host: "HOST" };
@@ -197,8 +198,11 @@ export default function AdminPage() {
     ).size;
     const rank = rankForParticipants(participants);
     const badge = makeWinBadge(contest.kind, participants, contest.rewardBadge, contest.title);
+    const rescue = contest.status === "closed";
     if (!confirm(
-      `「${winner.name}」を優勝者に決定しますか？\n参加者${participants}人 → 規模ランク ${rank.code}（${rank.label}）の優勝バッジを自動付与して大会を終了します。`
+      rescue
+        ? `終了済みの大会です。「${winner.name}」を優勝者として、参加者${participants}人 → 規模ランク ${rank.code}（${rank.label}）の優勝バッジを後付けで付与しますか？`
+        : `「${winner.name}」を優勝者に決定しますか？\n参加者${participants}人 → 規模ランク ${rank.code}（${rank.label}）の優勝バッジを自動付与して大会を終了します（締切前でもその時点の参加者数・票数で確定）。`
     )) return;
     const badges = winner.badges.includes(badge) ? winner.badges : [...winner.badges, badge];
     const disp = winner.displayBadges ?? [];
@@ -207,20 +211,27 @@ export default function AdminPage() {
     setContests((prev) => prev.map((c) => (c.id === contest.id ? { ...c, status: "closed" } : c)));
     if (supabase) {
       const sb = supabase;
-      // RPCがあればサーバー側で付与＋終了（規模ランクもサーバーで再計算）
-      const { error } = await sb.rpc("award_contest_winner", {
-        p_contest_id: contest.id, p_entry_id: entry.id,
-      });
-      if (!error) {
-        setNotice(`優勝者を決定し、${rank.code}（${rank.label}）優勝バッジを付与しました。`);
-        return;
+      if (!rescue) {
+        // RPCでサーバー側で付与＋終了（規模ランクもサーバーで再計算）
+        const { error } = await sb.rpc("award_contest_winner", {
+          p_contest_id: contest.id, p_entry_id: entry.id,
+        });
+        if (!error) {
+          setNotice(`優勝者を決定し、${rank.code}（${rank.label}）優勝バッジを付与しました。`);
+          return;
+        }
       }
-      // マイグレーション未適用時のフォールバック: 管理者権限で直接更新
+      // 終了済み大会の救済、またはRPC失敗時: 管理者権限で直接付与
       const okBadge = await run("優勝バッジ付与", () =>
         sb.from("profiles").update({ badges, display_badges: displayBadges }).eq("id", winner.id));
       if (okBadge) {
-        await run("大会の終了", () =>
-          sb.from("contests").update({ status: "closed" }).eq("id", contest.id));
+        if (!rescue) {
+          await run("大会の終了", () =>
+            sb.from("contests").update({ status: "closed" }).eq("id", contest.id));
+        }
+        setNotice(rescue
+          ? `「${winner.name}」に${rank.code}（${rank.label}）優勝バッジを後付けで付与しました。`
+          : `優勝者を決定し、${rank.code}（${rank.label}）優勝バッジを付与しました。`);
       }
     } else {
       setNotice(`優勝者を決定しました（デモモード：この画面内のみ反映）。${rank.code}（${rank.label}）優勝バッジ付与。`);
@@ -233,6 +244,12 @@ export default function AdminPage() {
     setEntries((prev) => prev.filter((e) => e.postId !== post.id));
     await run("投稿の削除", () => supabase?.from("posts").delete().eq("id", post.id) ?? null);
   }
+
+  // その大会の優勝バッジが既に誰かに付与されているか
+  const badgeAwarded = (contest: Contest) =>
+    profiles.some((p) =>
+      p.badges.some((b) => b.startsWith("WIN:") && b.endsWith(`:${contest.title}`))
+    );
 
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? "不明なユーザー";
   const postTitle = (id: string | null) =>
@@ -269,12 +286,22 @@ export default function AdminPage() {
         <input id="c-host" value={cHost} onChange={(e) => setCHost(e.target.value)} placeholder="例：MiM公式／◯◯杯" />
         <label htmlFor="c-prize">賞品</label>
         <input id="c-prize" value={cPrize} onChange={(e) => setCPrize(e.target.value)} />
-        <label htmlFor="c-reward-badge">報酬バッジ（優勝者に付与・金）</label>
-        <select id="c-reward-badge" value={cRewardBadge} onChange={(e) => setCRewardBadge(e.target.value)}>
+        <label>報酬バッジ（優勝者に付与・金）</label>
+        <div className="reward-badge-picker" role="radiogroup" aria-label="報酬バッジ">
           {REWARD_BADGE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.icon} {o.label}</option>
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={cRewardBadge === o.value}
+              className={`reward-badge-option ${cRewardBadge === o.value ? "selected" : ""}`}
+              onClick={() => setCRewardBadge(o.value)}
+            >
+              <BadgeIcon design={o.value} material="gold" rank={3} size={52} title={o.label} />
+              {o.label}
+            </button>
           ))}
-        </select>
+        </div>
         <p className="muted">
           規模ランクは大会終了時の参加者数で自動判定（R1:10人未満／R2:10人以上／R3:50人以上／R4:100人以上／R5:300人以上）。
         </p>
@@ -300,9 +327,16 @@ export default function AdminPage() {
             <p className="muted">
               テーマ：{contest.theme || "-"}／主催：{contest.hostName || "-"}／賞品：{contest.prize || "-"}
               <br />
-              報酬バッジ：{contest.kind === "official"
-                ? `${rewardBadgeOption(contest.rewardBadge).icon} ${rewardBadgeOption(contest.rewardBadge).label}（金）`
-                : "🏆 優勝バッジ（銀・自動付与）"}
+              報酬バッジ：
+              <BadgeIcon
+                design={contest.kind === "official" ? rewardBadgeOption(contest.rewardBadge).value : "trophy"}
+                material={contest.kind === "official" ? "gold" : "silver"}
+                rank={3}
+                size={26}
+              />{" "}
+              {contest.kind === "official"
+                ? `${rewardBadgeOption(contest.rewardBadge).label}（金）`
+                : "優勝バッジ（銀・自動付与）"}
               ／現在の参加者 {new Set(list.map((e) => e.userId)).size} 人
               （このまま終了すると {rankForParticipants(new Set(list.map((e) => e.userId)).size).code}
               ・{rankForParticipants(new Set(list.map((e) => e.userId)).size).label}）
@@ -331,14 +365,27 @@ export default function AdminPage() {
               <button
                 className="btn sub"
                 onClick={async () => {
-                  if (!confirm("この大会を終了しますか？")) return;
-                  setContests((prev) => prev.map((c) => (c.id === contest.id ? { ...c, status: "closed" } : c)));
-                  await run("大会の終了", () =>
-                    supabase?.from("contests").update({ status: "closed" }).eq("id", contest.id) ?? null);
+                  if (list.length === 0) {
+                    if (!confirm("エントリーが無いため、優勝バッジなしで大会を終了しますか？")) return;
+                    setContests((prev) => prev.map((c) => (c.id === contest.id ? { ...c, status: "closed" } : c)));
+                    await run("大会の終了", () =>
+                      supabase?.from("contests").update({ status: "closed" }).eq("id", contest.id) ?? null);
+                    setNotice("エントリーが無いため、バッジなしで大会を終了しました。");
+                    return;
+                  }
+                  // 終了＝最多票（同票は先着）を優勝者確定＋バッジ自動付与
+                  await decideWinner(contest, list[0]);
                 }}
               >
-                大会を終了する
+                {list.length === 0
+                  ? "エントリーなしで終了する（バッジなし）"
+                  : "終了して優勝者にバッジを付与する"}
               </button>
+            )}
+            {contest.status === "closed" && list.length > 0 && !badgeAwarded(contest) && (
+              <p className="notice" style={{ marginTop: 12 }}>
+                終了済みですが優勝バッジが未付与です。下のエントリーから優勝者を選んで後付けで付与できます。
+              </p>
             )}
             <div style={{ marginTop: 12 }}>
               <div className="muted">エントリー {list.length} 件</div>
@@ -352,9 +399,13 @@ export default function AdminPage() {
                     <div style={{ fontSize: 14, fontWeight: 700 }}>{postTitle(entry.postId)}</div>
                     <div className="muted">{nameOf(entry.userId)} ・ {entry.votes} 票</div>
                   </div>
-                  <button className="follow-btn" onClick={() => decideWinner(contest, entry)}>
-                    優勝者に決定
-                  </button>
+                  {contest.status === "closed" && badgeAwarded(contest) ? (
+                    <span className="muted">バッジ付与済み</span>
+                  ) : (
+                    <button className="follow-btn" onClick={() => decideWinner(contest, entry)}>
+                      {contest.status === "closed" ? "優勝者としてバッジ付与" : "優勝者に決定"}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

@@ -5,6 +5,7 @@ import type { Post } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import Avatar from "@/components/Avatar";
 import BadgeChip from "@/components/BadgeChip";
+import BadgeIcon from "@/components/BadgeIcon";
 import { selectedDisplayBadges } from "@/lib/badges";
 
 export function PostVisual({ post }: { post: Post }) {
@@ -32,13 +33,13 @@ export function PlanBadge({
   const selected = selectedDisplayBadges(badges, displayBadges);
   return (
     <>
-      {plan === "host" && <span className="badge silver">HOST</span>}
-      {plan === "member" && <span className="badge member">MEMBER</span>}
+      {plan === "host" && (<span className="badge-plan host"><BadgeIcon design="crown" material="silver" rank={3} size={18} title="HOST" />HOST</span>)}
+      {plan === "member" && (<span className="badge-plan member"><BadgeIcon design="wrench" material="gray" rank={2} size={18} title="MEMBER" />MEMBER</span>)}
       {selected.length > 0
         ? selected.map((b) => <BadgeChip key={b} badge={b} />)
         : (<>
             {badges.includes("FOUNDING MEMBER") && (
-              <span className="badge gold">FOUNDING MEMBER</span>
+              <BadgeChip badge="FOUNDING MEMBER" />
             )}
             {badges
               .filter((b) => b.startsWith("🏆") || b.startsWith("WIN:"))

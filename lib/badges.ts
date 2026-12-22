@@ -14,11 +14,11 @@
 
 export type BadgeDesign = "trophy" | "crown" | "wrench" | "star";
 
-export const REWARD_BADGE_OPTIONS: { value: BadgeDesign; label: string; icon: string }[] = [
-  { value: "trophy", label: "優勝トロフィー", icon: "🏆" },
-  { value: "crown", label: "優勝クラウン", icon: "👑" },
-  { value: "wrench", label: "優勝レンチ", icon: "🔧" },
-  { value: "star", label: "優勝スター", icon: "⭐" },
+export const REWARD_BADGE_OPTIONS: { value: BadgeDesign; label: string }[] = [
+  { value: "trophy", label: "工具箱シールド" },
+  { value: "crown", label: "レンチクラウン" },
+  { value: "wrench", label: "交差レンチ" },
+  { value: "star", label: "ギアスター" },
 ];
 
 export function rewardBadgeOption(v?: string | null) {
@@ -92,7 +92,7 @@ export function parseBadge(raw: string): ParsedBadge {
 export function badgeShortLabel(raw: string): string {
   const p = parseBadge(raw);
   if (p.kind === "win") {
-    return `${rewardBadgeOption(p.design).icon} ${p.rank!.code} ${p.title}`;
+    return `${p.rank!.code} ${p.title}`;
   }
   return raw;
 }
@@ -102,9 +102,9 @@ export function badgeLongLabel(raw: string): string {
   const p = parseBadge(raw);
   if (p.kind === "win") {
     const kindLabel = p.contestKind === "official" ? "公式杯" : "ユーザー杯";
-    return `${rewardBadgeOption(p.design).icon} ${p.title} 優勝（${kindLabel}・${p.rank!.code} ${p.rank!.label} ${p.rank!.stars}）`;
+    return `${p.title} 優勝（${kindLabel}・${p.rank!.code} ${p.rank!.label}）`;
   }
-  if (p.kind === "legacy-win") return `🏆 ${p.title} 優勝`;
+  if (p.kind === "legacy-win") return `${p.title} 優勝`;
   return raw;
 }
 
