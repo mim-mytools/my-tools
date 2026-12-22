@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
-import type { Contest, ContestEntry, Plan, Post, Profile, Report } from "@/lib/types";
+import type { Announcement, Contest, ContestEntry, Plan, Post, Profile, Report } from "@/lib/types";
 import BadgeChip from "@/components/BadgeChip";
 import BadgeIcon from "@/components/BadgeIcon";
 import { REWARD_BADGE_OPTIONS, makeWinBadge, rankForParticipants, rewardBadgeOption } from "@/lib/badges";
@@ -36,21 +36,27 @@ export default function AdminPage() {
   const [cTitle, setCTitle] = useState("");
   const [cTheme, setCTheme] = useState("");
   const [cHost, setCHost] = useState("");
-  const [cPrize, setCPrize] = useState("Amazonギフト券 3,000円＋優勝バッジ");
   const [cDeadline, setCDeadline] = useState("");
   const [cRewardBadge, setCRewardBadge] = useState("trophy");
   const [badgeInputs, setBadgeInputs] = useState<Record<string, string>>({});
 
+  // お知らせ管理（storeと共有し、ホーム表示に即反映）
+  const announcements = store.announcements;
+  const [aTitle, setATitle] = useState("");
+  const [aBody, setABody] = useState("");
+  const [aPinned, setAPinned] = useState(false);
+
   const load = useCallback(async () => {
     if (!supabase) return;
     try {
-      const [profs, ps, cs, es, vs, rs] = await Promise.all([
+      const [profs, ps, cs, es, vs, rs, ans] = await Promise.all([
         supabase.from("profiles").select("*").order("created_at", { ascending: true }),
         supabase.from("posts").select("*").order("created_at", { ascending: false }),
         supabase.from("contests").select("*").order("created_at", { ascending: false }),
         supabase.from("contest_entries").select("*"),
         supabase.from("contest_votes").select("entry_id"),
         supabase.from("reports").select("*").order("created_at", { ascending: false }),
+        supabase.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }),
       ]);
       const firstErr = [profs, ps, cs, es, vs, rs].find((r) => r.error)?.error;
       if (firstErr) throw firstErr;
@@ -77,7 +83,7 @@ export default function AdminPage() {
         id: String(r.id), title: String(r.title ?? ""), theme: String(r.theme ?? ""),
         kind: (r.kind as Contest["kind"]) ?? "official",
         hostName: String(r.host_name ?? ""), hostId: String(r.host_id ?? ""),
-        prize: String(r.prize ?? ""), deadline: String(r.deadline ?? ""),
+        deadline: String(r.deadline ?? ""),
         status: (r.status as Contest["status"]) ?? "open",
         rewardBadge: r.reward_badge ? String(r.reward_badge) : undefined,
       })));
@@ -85,6 +91,12 @@ export default function AdminPage() {
         id: String(r.id), contestId: String(r.contest_id), postId: String(r.post_id),
         userId: String(r.user_id), votes: voteCount.get(String(r.id)) ?? 0,
       })));
+      if (!ans.error && ans.data) {
+        store.setAnnouncements(ans.data.map((r: Record<string, unknown>) => ({
+          id: String(r.id), title: String(r.title ?? ""), body: String(r.body ?? ""),
+          pinned: r.pinned === true, createdAt: String(r.created_at),
+        })));
+      }
       setReports((rs.data ?? []).map((r: Record<string, unknown>) => ({
         id: String(r.id), postId: r.post_id ? String(r.post_id) : null,
         reporterId: String(r.reporter_id), reason: String(r.reason ?? ""),
@@ -161,7 +173,7 @@ export default function AdminPage() {
     const local: Contest = {
       id: `local-${Date.now()}`, title: cTitle.trim(), theme: cTheme.trim(),
       kind: "official", hostName: cHost.trim() || "MiM公式", hostId: me?.id ?? "",
-      prize: cPrize.trim(), deadline: cDeadline, status: "open", rewardBadge: cRewardBadge,
+      deadline: cDeadline, status: "open", rewardBadge: cRewardBadge,
     };
     if (supabase) {
       const { data, error: e } = await supabase
@@ -169,7 +181,7 @@ export default function AdminPage() {
         .insert({
           title: local.title, theme: local.theme, kind: "official",
           host_id: me?.id ?? null, host_name: local.hostName,
-          prize: local.prize, deadline: cDeadline || null, status: "open",
+          deadline: cDeadline || null, status: "open",
           reward_badge: cRewardBadge,
         })
         .select("id")
@@ -238,6 +250,49 @@ export default function AdminPage() {
     }
   }
 
+  async function createAnnouncement() {
+    if (!aTitle.trim()) {
+      setError("お知らせのタイトルを入力してください。");
+      return;
+    }
+    const local: Announcement = {
+      id: `local-${Date.now()}`, title: aTitle.trim(), body: aBody.trim(),
+      pinned: aPinned, createdAt: new Date().toISOString(),
+    };
+    if (supabase) {
+      const { data, error: e } = await supabase
+        .from("announcements")
+        .insert({ title: local.title, body: local.body, pinned: local.pinned })
+        .select("id, created_at")
+        .single();
+      if (e) {
+        setError("お知らせの作成に失敗しました。announcementsテーブルのマイグレーション適用を確認してください。");
+        return;
+      }
+      local.id = String(data.id);
+      local.createdAt = String(data.created_at);
+    }
+    store.setAnnouncements([local, ...announcements]);
+    setATitle("");
+    setABody("");
+    setAPinned(false);
+    setNotice(supabase ? "お知らせを作成しました。" : "お知らせを作成しました（デモモード：この画面内のみ反映）。");
+  }
+
+  async function togglePinAnnouncement(a: Announcement) {
+    const next = announcements.map((x) => (x.id === a.id ? { ...x, pinned: !x.pinned } : x));
+    store.setAnnouncements(next);
+    await run(a.pinned ? "ピン留めの解除" : "ピン留め", () =>
+      supabase?.from("announcements").update({ pinned: !a.pinned }).eq("id", a.id) ?? null);
+  }
+
+  async function deleteAnnouncement(a: Announcement) {
+    if (!confirm(`お知らせ「${a.title}」を削除しますか？`)) return;
+    store.setAnnouncements(announcements.filter((x) => x.id !== a.id));
+    await run("お知らせの削除", () =>
+      supabase?.from("announcements").delete().eq("id", a.id) ?? null);
+  }
+
   async function deletePost(post: Post) {
     if (!confirm(`投稿「${post.title}」を削除しますか？`)) return;
     setPosts((prev) => prev.filter((p) => p.id !== post.id));
@@ -275,6 +330,47 @@ export default function AdminPage() {
         ))}
       </div>
 
+      <h2>お知らせ管理</h2>
+      <section className="plan-card">
+        <div style={{ fontWeight: 700 }}>運営からのお知らせを作成</div>
+        <p className="muted">ホーム上部にピン留め優先・新しい順で最大3件表示されます。</p>
+        <label htmlFor="a-title">タイトル</label>
+        <input id="a-title" value={aTitle} onChange={(e) => setATitle(e.target.value)} placeholder="例：第2回グランプリ開催のお知らせ" />
+        <label htmlFor="a-body">本文</label>
+        <textarea id="a-body" rows={4} value={aBody} onChange={(e) => setABody(e.target.value)} placeholder="お知らせの詳細（タップで展開表示）" />
+        <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 14 }}>
+          <input
+            type="checkbox"
+            checked={aPinned}
+            onChange={(e) => setAPinned(e.target.checked)}
+            style={{ width: "auto" }}
+          />
+          ピン留めする（優先表示）
+        </label>
+        <button className="btn" onClick={createAnnouncement}>お知らせを作成する</button>
+      </section>
+      {announcements.length === 0 && <p className="muted">お知らせはありません。</p>}
+      {[...announcements]
+        .sort((a, b) => (a.pinned === b.pinned ? b.createdAt.localeCompare(a.createdAt) : a.pinned ? -1 : 1))
+        .map((a) => (
+          <section key={a.id} className="plan-card" style={{ padding: 14 }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>
+              {a.pinned ? "📌 " : ""}{a.title}
+              {a.isSample && <span className="badge sample">サンプル</span>}
+            </div>
+            {a.body && <p className="muted" style={{ whiteSpace: "pre-wrap" }}>{a.body}</p>}
+            <div className="muted">{fmtDate(a.createdAt)}</div>
+            <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+              <button className="follow-btn" style={{ marginLeft: 0 }} onClick={() => togglePinAnnouncement(a)}>
+                {a.pinned ? "ピン留めを解除" : "ピン留めする"}
+              </button>
+              <button className="follow-btn" style={{ marginLeft: 0 }} onClick={() => deleteAnnouncement(a)}>
+                削除
+              </button>
+            </div>
+          </section>
+        ))}
+
       <h2>グランプリ管理</h2>
       <section className="plan-card">
         <div style={{ fontWeight: 700 }}>公式杯を新規作成</div>
@@ -284,8 +380,6 @@ export default function AdminPage() {
         <input id="c-theme" value={cTheme} onChange={(e) => setCTheme(e.target.value)} placeholder="例：あなたの工具箱の1段目を見せてください" />
         <label htmlFor="c-host">主催者名</label>
         <input id="c-host" value={cHost} onChange={(e) => setCHost(e.target.value)} placeholder="例：MiM公式／◯◯杯" />
-        <label htmlFor="c-prize">賞品</label>
-        <input id="c-prize" value={cPrize} onChange={(e) => setCPrize(e.target.value)} />
         <label>報酬バッジ（優勝者に付与・金）</label>
         <div className="reward-badge-picker" role="radiogroup" aria-label="報酬バッジ">
           {REWARD_BADGE_OPTIONS.map((o) => (
@@ -325,7 +419,7 @@ export default function AdminPage() {
             </div>
             <div style={{ fontWeight: 700, marginTop: 8 }}>{contest.title}</div>
             <p className="muted">
-              テーマ：{contest.theme || "-"}／主催：{contest.hostName || "-"}／賞品：{contest.prize || "-"}
+              テーマ：{contest.theme || "-"}／主催：{contest.hostName || "-"}
               <br />
               報酬バッジ：
               <BadgeIcon

@@ -87,6 +87,16 @@ img.avatar { object-fit: cover; }
 .action-btn { background: none; border: none; color: var(--sub); font-size: 14px; display: flex; gap: 5px; align-items: center; padding: 4px 0; }
 .action-btn.on { color: #ff5a76; }
 .action-btn.saved-on { color: var(--gold); }
+.action-btn.repost-on { color: #2fbf71; font-weight: 700; }
+.repost-head { padding: 10px 16px 0; font-size: 12px; color: var(--sub); }
+.repost-head a { font-weight: 700; color: #cfd3d8; }
+.announce { margin: 14px 16px 0; background: var(--card); border: 1px solid #574a1e; border-radius: 14px; overflow: hidden; }
+.announce-head { padding: 10px 14px 2px; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: var(--gold); }
+.announce-item { width: 100%; text-align: left; background: none; border: none; color: var(--text); padding: 8px 14px 12px; display: block; }
+.announce-item + .announce-item { border-top: 1px solid var(--line); }
+.announce-title { font-size: 14px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; }
+.announce-date { font-size: 11px; color: var(--sub); font-weight: 400; margin-left: auto; flex-shrink: 0; }
+.announce-body { font-size: 13px; line-height: 1.7; color: #e6e6e6; margin-top: 6px; white-space: pre-wrap; }
 .follow-btn {
   margin-left: auto; background: var(--text); color: #101114; border: none;
   border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700;

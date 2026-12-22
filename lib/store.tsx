@@ -9,14 +9,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Comment, Contest, ContestEntry, FollowEdge, Post, Profile } from "./types";
+import type { Announcement, Comment, Contest, ContestEntry, FollowEdge, Post, Profile, Repost } from "./types";
 import {
+  SAMPLE_ANNOUNCEMENTS,
   SAMPLE_COMMENTS,
   SAMPLE_CONTESTS,
   SAMPLE_ENTRIES,
   SAMPLE_FOLLOWS,
   SAMPLE_POSTS,
   SAMPLE_PROFILES,
+  SAMPLE_REPOSTS,
 } from "./sample-data";
 import { supabase } from "./supabase";
 import { makeWinBadge } from "./badges";
@@ -27,6 +29,12 @@ interface Store {
   comments: Comment[];
   contests: Contest[];
   entries: ContestEntry[];
+  announcements: Announcement[];
+  reposts: Repost[];
+  reposted: Set<string>;
+  repostCountOf: (postId: string) => number;
+  toggleRepost: (postId: string) => void;
+  setAnnouncements: (list: Announcement[]) => void;
   me: Profile | null;
   liked: Set<string>;
   saved: Set<string>;
@@ -60,6 +68,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [comments, setComments] = useState<Comment[]>(SAMPLE_COMMENTS);
   const [contests, setContests] = useState<Contest[]>(SAMPLE_CONTESTS);
   const [entries, setEntries] = useState<ContestEntry[]>(SAMPLE_ENTRIES);
+  const [announcements, setAnnouncements] = useState<Announcement[]>(SAMPLE_ANNOUNCEMENTS);
+  const [reposts, setReposts] = useState<Repost[]>(SAMPLE_REPOSTS);
+  const [reposted, setReposted] = useState<Set<string>>(new Set());
   const [me, setMeState] = useState<Profile | null>(null);
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
@@ -93,6 +104,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (d.saved) setSaved(new Set(d.saved));
       if (d.following) setFollowing(new Set(d.following));
       if (d.voted) setVoted(new Set(d.voted));
+      if (d.reposted) setReposted(new Set(d.reposted));
     } catch {
       /* ignore */
     }
@@ -164,6 +176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const [
           { data: profs }, { data: ps }, { data: cs }, { data: fs },
           { data: cms }, { data: ens }, { data: vts }, { data: lks }, { data: svs },
+          annRes, repRes,
         ] = await Promise.all([
           supabase.from("profiles").select("*"),
           supabase.from("posts").select("*, post_images(url, sort_order)").order("created_at", { ascending: false }),
@@ -174,7 +187,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           supabase.from("contest_votes").select("entry_id, user_id"),
           supabase.from("likes").select("post_id, user_id"),
           supabase.from("saves").select("post_id, user_id"),
+          supabase.from("announcements").select("*").order("pinned", { ascending: false }).order("created_at", { ascending: false }),
+          supabase.from("reposts").select("user_id, post_id, created_at").order("created_at", { ascending: false }),
         ]);
+        // お知らせ: 取得成功時は実データのみ（0件なら非表示）。
+        // テーブル未作成（マイグレーション未適用）等で失敗したら非表示にフォールバック
+        if (annRes.error) {
+          setAnnouncements([]);
+        } else if (annRes.data) {
+          setAnnouncements(annRes.data.map((r: Record<string, unknown>) => ({
+            id: String(r.id), title: String(r.title ?? ""), body: String(r.body ?? ""),
+            pinned: r.pinned === true, createdAt: String(r.created_at),
+          })));
+        }
+        // リポスト: 取得失敗時（未適用）はサンプル分のみで表示を壊さない
+        if (!repRes.error && repRes.data) {
+          const dbReposts: Repost[] = repRes.data.map((r: Record<string, unknown>) => ({
+            userId: String(r.user_id), postId: String(r.post_id), createdAt: String(r.created_at),
+          }));
+          setReposts([...dbReposts, ...SAMPLE_REPOSTS]);
+          try {
+            const raw = localStorage.getItem(LS_KEY);
+            const myId = raw ? JSON.parse(raw)?.me?.id : null;
+            if (myId) {
+              const mine = dbReposts.filter((r) => r.userId === myId).map((r) => r.postId);
+              setReposted(new Set(mine));
+              persist({ reposted: mine });
+            }
+          } catch {
+            /* ignore */
+          }
+        }
         // 実データのコメント・エントリー・投票を読み込む（無いと再読み込みで消えて見える）
         if (cms) {
           setComments((prev) => [
@@ -286,7 +329,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               id: String(r.id), title: String(r.title ?? ""), theme: String(r.theme ?? ""),
               kind: (r.kind as Contest["kind"]) ?? "official",
               hostName: String(r.host_name ?? ""), hostId: String(r.host_id ?? ""),
-              prize: String(r.prize ?? ""), deadline: String(r.deadline ?? ""),
+              deadline: String(r.deadline ?? ""),
               status: (r.status as Contest["status"]) ?? "open",
               rewardBadge: r.reward_badge ? String(r.reward_badge) : undefined,
             })),
@@ -368,6 +411,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     },
     [me, persist]
+  );
+
+  const toggleRepost = useCallback(
+    (postId: string) => {
+      if (!me) return;
+      const isOn = reposted.has(postId);
+      const next = toggleIn(reposted, postId);
+      setReposted(next);
+      persist({ reposted: [...next] });
+      setReposts((prev) =>
+        isOn
+          ? prev.filter((r) => !(r.userId === me.id && r.postId === postId))
+          : [{ userId: me.id, postId, createdAt: new Date().toISOString() },
+             ...prev.filter((r) => !(r.userId === me.id && r.postId === postId))]
+      );
+      // サンプル投稿はDBに無いので送信しない（ローカル表示のみ）
+      if (supabase && !postId.startsWith("sample-")) {
+        if (isOn) void supabase.from("reposts").delete().eq("user_id", me.id).eq("post_id", postId);
+        else void supabase.from("reposts").insert({ user_id: me.id, post_id: postId });
+      }
+    },
+    [me, persist, reposted]
   );
 
   const addPost = useCallback(
@@ -504,7 +569,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const row: Record<string, unknown> = {
           title: contest.title, theme: contest.theme, kind: contest.kind,
           host_id: me.id, host_name: contest.hostName,
-          prize: contest.prize, deadline: contest.deadline || null, status: "open",
+          deadline: contest.deadline || null, status: "open",
         };
         // reward_badgeは公式杯のみ（ユーザー杯は銀バッジ自動付与）
         if (contest.kind === "official" && contest.rewardBadge) row.reward_badge = contest.rewardBadge;
@@ -533,7 +598,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Store>(
     () => ({
-      profiles, posts, comments, contests, entries, me,
+      profiles, posts, comments, contests, entries, announcements, reposts, reposted, me,
+      repostCountOf: (postId) => reposts.filter((r) => r.postId === postId).length,
+      toggleRepost, setAnnouncements,
       liked, saved, following, followEdges, votedEntryIds, blocked,
       profileOf: (id) => profiles.find((p) => p.id === id),
       followingOf: (userId) =>
@@ -549,8 +616,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment,
       vote, enterContest, closeContest, addContest, report, block,
     }),
-    [profiles, posts, comments, contests, entries, me, liked, saved, following, followEdges, votedEntryIds, blocked,
-     setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment, vote, enterContest, closeContest, addContest, report, block]
+    [profiles, posts, comments, contests, entries, announcements, reposts, reposted, me, liked, saved, following, followEdges, votedEntryIds, blocked,
+     setMe, toggleLike, toggleSave, toggleFollow, toggleRepost, addPost, addComment, vote, enterContest, closeContest, addContest, report, block]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

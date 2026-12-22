@@ -64,10 +64,25 @@ export interface Contest {
   kind: "official" | "user";
   hostName: string;
   hostId: string;
-  prize: string;
   deadline: string;
   status: "open" | "closed";
   rewardBadge?: string; // 公式杯のみ: 作成時に選ぶ報酬バッジ種別
+  isSample?: boolean;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  createdAt: string;
+  isSample?: boolean;
+}
+
+export interface Repost {
+  userId: string;
+  postId: string;
+  createdAt: string;
   isSample?: boolean;
 }
 

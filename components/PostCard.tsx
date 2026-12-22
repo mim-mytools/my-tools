@@ -50,14 +50,44 @@ export function PlanBadge({
   );
 }
 
-export default function PostCard({ post }: { post: Post }) {
+export function RepostButton({ postId }: { postId: string }) {
+  const { me, reposted, repostCountOf, toggleRepost } = useStore();
+  const count = repostCountOf(postId);
+  if (!me) {
+    return (
+      <Link href="/login" className="action-btn" aria-label="リポストするにはログイン">
+        🔁 {count}
+      </Link>
+    );
+  }
+  return (
+    <button
+      className={`action-btn ${reposted.has(postId) ? "repost-on" : ""}`}
+      onClick={() => toggleRepost(postId)}
+      aria-pressed={reposted.has(postId)}
+    >
+      🔁 {count}
+    </button>
+  );
+}
+
+export default function PostCard({
+  post, repostedById,
+}: { post: Post; repostedById?: string }) {
   const { profileOf, me, liked, saved, following, toggleLike, toggleSave, toggleFollow } =
     useStore();
   const author = profileOf(post.authorId);
+  const reposter = repostedById ? profileOf(repostedById) : undefined;
   const isMine = me?.id === post.authorId;
 
   return (
     <article className="card">
+      {repostedById && (
+        <div className="repost-head">
+          🔁{" "}
+          <Link href={`/user/${repostedById}`}>{reposter?.name ?? "ユーザー"}さんがリポスト</Link>
+        </div>
+      )}
       <Link href={`/post/${post.id}`}>
         <PostVisual post={post} />
       </Link>
@@ -99,6 +129,7 @@ export default function PostCard({ post }: { post: Post }) {
           <Link href={`/post/${post.id}`} className="action-btn">
             💬 {post.commentCount}
           </Link>
+          <RepostButton postId={post.id} />
           <button
             className={`action-btn ${saved.has(post.id) ? "saved-on" : ""}`}
             onClick={() => toggleSave(post.id)}

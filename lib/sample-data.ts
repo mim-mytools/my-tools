@@ -1,4 +1,4 @@
-import type { Comment, Contest, ContestEntry, FollowEdge, Post, Profile } from "./types";
+import type { Announcement, Comment, Contest, ContestEntry, FollowEdge, Post, Profile, Repost } from "./types";
 
 export const SAMPLE_PROFILES: Profile[] = [
   { id: "sample-kenji", name: "ケンジ", job: "自動車整備士", bio: "整備士歴12年。Snap-on中心に10年かけて揃えた相棒です。", plan: "member", badges: ["FOUNDING MEMBER", "WIN:official:R3:crown:第0回 工具箱1段目グランプリ", "WIN:user:R1:trophy:ケンジ杯 ワンオフ工具グランプリ", "WIN:official:R5:star:第0回 全国工具箱グランプリ"], displayBadges: ["WIN:official:R3:crown:第0回 工具箱1段目グランプリ", "FOUNDING MEMBER"], isSample: true },
@@ -92,7 +92,6 @@ export const SAMPLE_CONTESTS: Contest[] = [
     title: "第1回 工具箱1段目グランプリ",
     theme: "あなたの工具箱の1段目を見せてください",
     kind: "official", hostName: "MiM公式", hostId: "official",
-    prize: "Amazonギフト券 3,000円＋優勝バッジ",
     deadline: "2027-01-31", status: "open", rewardBadge: "crown", isSample: true,
   },
   {
@@ -100,7 +99,6 @@ export const SAMPLE_CONTESTS: Contest[] = [
     title: "ケンジ杯 ワンオフ工具グランプリ",
     theme: "自作・改造した一本自慢",
     kind: "user", hostName: "ケンジ", hostId: "sample-kenji",
-    prize: "優勝バッジ（銀）",
     deadline: "2027-01-15", status: "open", isSample: true,
   },
 ];
@@ -120,6 +118,27 @@ export const SAMPLE_FOLLOWS: FollowEdge[] = [
   { followerId: "sample-kenji", followeeId: "sample-mika" },
   { followerId: "sample-mika", followeeId: "sample-taro" },
   { followerId: "sample-taro", followeeId: "sample-dai" },
+];
+
+export const SAMPLE_ANNOUNCEMENTS: Announcement[] = [
+  {
+    id: "sample-ann-1",
+    title: "MY TOOLSへようこそ",
+    body: "工具箱の写真を投稿して、みんなのこだわりを楽しみましょう。グランプリの優勝特典は、プロフィールに残る優勝バッジです。",
+    pinned: true, createdAt: "2026-12-22T09:00:00+09:00", isSample: true,
+  },
+  {
+    id: "sample-ann-2",
+    title: "第1回 工具箱1段目グランプリ開催中",
+    body: "公式杯は今だけ無料エントリーできます。投票は無料ユーザーを含め誰でも可能です。",
+    pinned: false, createdAt: "2026-12-21T09:00:00+09:00", isSample: true,
+  },
+];
+
+export const SAMPLE_REPOSTS: Repost[] = [
+  { userId: "sample-taro", postId: "sample-post-1", createdAt: "2026-12-22T08:00:00+09:00", isSample: true },
+  { userId: "sample-mika", postId: "sample-post-2", createdAt: "2026-12-22T10:00:00+09:00", isSample: true },
+  { userId: "sample-kenji", postId: "sample-post-3", createdAt: "2026-12-22T11:00:00+09:00", isSample: true },
 ];
 
 export const MAKERS = ["Snap-on", "KTC", "TONE", "KNIPEX", "Wera", "Mac Tools", "ベッセル", "TONE", "自作"];

@@ -77,7 +77,7 @@ create table public.contests (
   kind text not null default 'official' check (kind in ('official', 'user')),
   host_id uuid references public.profiles (id) on delete set null,
   host_name text not null default '',
-  prize text not null default '',
+  prize text not null default '', -- 2026-12-22賞品廃止のため未使用（カラムのみ残置）
   deadline date,
   status text not null default 'open' check (status in ('open', 'closed')),
   reward_badge text check (reward_badge is null or reward_badge in ('trophy', 'crown', 'wrench', 'star')), -- 公式杯のみ作成時に選ぶ報酬バッジ種別
@@ -115,6 +115,23 @@ create table public.blocks (
   primary key (blocker_id, blocked_id)
 );
 
+-- 運営からのお知らせ（2026-12-22追加）
+create table public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  body text not null default '',
+  pinned boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- リポスト（2026-12-22追加）
+create table public.reposts (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  post_id uuid not null references public.posts (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, post_id)
+);
+
 -- いいね数・コメント数の自動集計
 create or replace function public.sync_post_counts() returns trigger
 language plpgsql security definer as $$
@@ -147,6 +164,8 @@ alter table public.contest_entries enable row level security;
 alter table public.contest_votes enable row level security;
 alter table public.reports enable row level security;
 alter table public.blocks enable row level security;
+alter table public.announcements enable row level security;
+alter table public.reposts enable row level security;
 
 -- 閲覧は全員（ゲスト含む）
 create policy "profiles readable" on public.profiles for select using (true);
@@ -158,6 +177,8 @@ create policy "entries readable" on public.contest_entries for select using (tru
 create policy "votes readable" on public.contest_votes for select using (true);
 create policy "likes readable" on public.likes for select using (true);
 create policy "follows readable" on public.follows for select using (true);
+create policy "announcements readable" on public.announcements for select using (true);
+create policy "reposts readable" on public.reposts for select using (true);
 
 -- 自分のプロフィールのみ作成・更新（planの自己変更はフェーズ2でサーバー側制御に移行）
 create policy "own profile insert" on public.profiles for insert with check (auth.uid() = id);
@@ -336,3 +357,20 @@ end $$;
 
 revoke all on function public.award_contest_winner(uuid, uuid) from public;
 grant execute on function public.award_contest_winner(uuid, uuid) to authenticated;
+
+-- お知らせの作成・編集・削除は管理者のみ、リポストは本人のみ（2026-12-22追加）
+create policy "announcements admin insert" on public.announcements
+  for insert with check (public.is_admin());
+create policy "announcements admin update" on public.announcements
+  for update using (public.is_admin()) with check (public.is_admin());
+create policy "announcements admin delete" on public.announcements
+  for delete using (public.is_admin());
+create policy "own repost insert" on public.reposts
+  for insert with check (auth.uid() = user_id);
+create policy "own repost delete" on public.reposts
+  for delete using (auth.uid() = user_id);
+
+grant select, insert, update, delete on public.announcements to anon, authenticated;
+grant all on public.announcements to service_role;
+grant select, insert, delete on public.reposts to anon, authenticated;
+grant all on public.reposts to service_role;

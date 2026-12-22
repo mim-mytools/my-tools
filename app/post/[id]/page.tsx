@@ -3,7 +3,7 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
-import { PlanBadge, PostVisual } from "@/components/PostCard";
+import { PlanBadge, PostVisual, RepostButton } from "@/components/PostCard";
 import Avatar from "@/components/Avatar";
 
 function purchaseLinks(maker: string, name: string) {
@@ -92,6 +92,7 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
               {liked.has(post.id) ? "♥" : "♡"} {post.likeCount}
             </button>
             <span className="action-btn">💬 {post.commentCount}</span>
+            <RepostButton postId={post.id} />
             <button
               className={`action-btn ${saved.has(post.id) ? "saved-on" : ""}`}
               onClick={() => store.toggleSave(post.id)}

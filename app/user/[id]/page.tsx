@@ -12,7 +12,8 @@ import { BadgeCollectionCard } from "@/components/BadgeChip";
 
 export default function UserProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { profileOf, posts, me, following, toggleFollow } = useStore();
+  const { profileOf, posts, reposts, me, following, toggleFollow } = useStore();
+  const [tab, setTab] = useState<"posts" | "reposts">("posts");
   const [fetched, setFetched] = useState<Profile | null>(null);
   const [checked, setChecked] = useState(false);
 
@@ -70,6 +71,13 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
   }
 
   const userPosts = posts.filter((p) => p.authorId === profile.id);
+  const userReposts = reposts
+    .filter((r) => r.userId === profile.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .flatMap((r) => {
+      const post = posts.find((p) => p.id === r.postId);
+      return post ? [{ post, at: r.createdAt }] : [];
+    });
   const isMine = me?.id === profile.id;
   const planLabel =
     profile.plan === "host" ? "HOSTプラン" : profile.plan === "member" ? "会員プラン" : "無料プラン";
@@ -121,12 +129,27 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
           </>
         )}
 
-        <h2>{profile.name}さんの投稿</h2>
       </div>
-      {userPosts.length === 0 ? (
-        <div className="empty">まだ投稿がありません。</div>
+      <div className="tabs">
+        <button className={`tab ${tab === "posts" ? "active" : ""}`} onClick={() => setTab("posts")}>
+          投稿 {userPosts.length}
+        </button>
+        <button className={`tab ${tab === "reposts" ? "active" : ""}`} onClick={() => setTab("reposts")}>
+          リポスト {userReposts.length}
+        </button>
+      </div>
+      {tab === "posts" ? (
+        userPosts.length === 0 ? (
+          <div className="empty">まだ投稿がありません。</div>
+        ) : (
+          userPosts.map((post) => <PostCard key={post.id} post={post} />)
+        )
+      ) : userReposts.length === 0 ? (
+        <div className="empty">まだリポストがありません。</div>
       ) : (
-        userPosts.map((post) => <PostCard key={post.id} post={post} />)
+        userReposts.map(({ post }) => (
+          <PostCard key={`repost-${post.id}`} post={post} repostedById={profile.id} />
+        ))
       )}
     </main>
   );

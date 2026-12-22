@@ -14,7 +14,6 @@ export default function ContestsPage() {
   const [showHostForm, setShowHostForm] = useState(false);
   const [hTitle, setHTitle] = useState("");
   const [hTheme, setHTheme] = useState("");
-  const [hPrize, setHPrize] = useState("優勝バッジ（銀）");
   const [hDeadline, setHDeadline] = useState("");
   const [hostError, setHostError] = useState("");
 
@@ -28,7 +27,7 @@ export default function ContestsPage() {
     addContest({
       id: `local-${Date.now()}`, title: hTitle.trim(), theme: hTheme.trim(),
       kind: "user", hostName: me.name, hostId: me.id,
-      prize: hPrize.trim() || "優勝バッジ（銀）", deadline: hDeadline, status: "open",
+      deadline: hDeadline, status: "open",
     });
     setHTitle(""); setHTheme(""); setHDeadline(""); setHostError("");
     setShowHostForm(false);
@@ -39,7 +38,7 @@ export default function ContestsPage() {
       <h1>グランプリ</h1>
       <p className="muted">
         毎月テーマ回替わりで開催。投票は無料ユーザーを含め誰でも可能。
-        公式杯は今だけ無料エントリーOK。ユーザー杯へのエントリーは会員プラン（月額550円）の特典です。
+        公式杯は今だけ無料エントリーOK。ユーザー杯へのエントリーは会員プラン（月額550円）の特典です。優勝特典はプロフィールに残る優勝バッジです。
       </p>
 
       {contests.map((contest) => {
@@ -76,7 +75,6 @@ export default function ContestsPage() {
               ) : (
                 contest.hostName
               )}
-              {" "}／ 賞品：{contest.prize}
               <br />
               締め切り：{contest.deadline}
               <br />
@@ -228,8 +226,6 @@ export default function ContestsPage() {
             <input id="h-title" value={hTitle} onChange={(e) => setHTitle(e.target.value)} placeholder="例：◯◯杯 工具箱1段目グランプリ" />
             <label htmlFor="h-theme">テーマ</label>
             <input id="h-theme" value={hTheme} onChange={(e) => setHTheme(e.target.value)} placeholder="例：自慢の1段目を見せてください" />
-            <label htmlFor="h-prize">賞品</label>
-            <input id="h-prize" value={hPrize} onChange={(e) => setHPrize(e.target.value)} />
             <label htmlFor="h-deadline">締切</label>
             <input id="h-deadline" type="date" value={hDeadline} onChange={(e) => setHDeadline(e.target.value)} />
             <button className="btn" onClick={createUserContest}>大会を作成する</button>

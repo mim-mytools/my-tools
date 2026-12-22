@@ -10,7 +10,8 @@ import FollowCounts from "@/components/FollowList";
 import { BadgeCollectionCard } from "@/components/BadgeChip";
 
 export default function MyPage() {
-  const { me, setMe, posts, saved } = useStore();
+  const { me, setMe, posts, saved, reposts } = useStore();
+  const [tab, setTab] = useState<"posts" | "reposts">("posts");
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
@@ -37,6 +38,13 @@ export default function MyPage() {
   }
 
   const myPosts = posts.filter((p) => p.authorId === me.id);
+  const myReposts = reposts
+    .filter((r) => r.userId === me.id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .flatMap((r) => {
+      const post = posts.find((p) => p.id === r.postId);
+      return post ? [post] : [];
+    });
   const planLabel = me.plan === "host" ? "HOSTプラン" : me.plan === "member" ? "会員プラン" : "無料プラン";
 
   function pickAvatar(file: File | null) {
@@ -228,16 +236,31 @@ export default function MyPage() {
           </>
         )}
 
-        <h2>自分の投稿</h2>
       </div>
-      {myPosts.length === 0 ? (
-        <div className="empty">
-          まだ投稿がありません。
-          <br />
-          <Link href="/new" style={{ textDecoration: "underline" }}>最初の工具箱を投稿する</Link>
-        </div>
+      <div className="tabs">
+        <button className={`tab ${tab === "posts" ? "active" : ""}`} onClick={() => setTab("posts")}>
+          自分の投稿 {myPosts.length}
+        </button>
+        <button className={`tab ${tab === "reposts" ? "active" : ""}`} onClick={() => setTab("reposts")}>
+          リポスト {myReposts.length}
+        </button>
+      </div>
+      {tab === "posts" ? (
+        myPosts.length === 0 ? (
+          <div className="empty">
+            まだ投稿がありません。
+            <br />
+            <Link href="/new" style={{ textDecoration: "underline" }}>最初の工具箱を投稿する</Link>
+          </div>
+        ) : (
+          myPosts.map((post) => <PostCard key={post.id} post={post} />)
+        )
+      ) : myReposts.length === 0 ? (
+        <div className="empty">まだリポストがありません。気になる投稿の🔁ボタンでリポストできます。</div>
       ) : (
-        myPosts.map((post) => <PostCard key={post.id} post={post} />)
+        myReposts.map((post) => (
+          <PostCard key={`repost-${post.id}`} post={post} repostedById={me.id} />
+        ))
       )}
     </main>
   );
