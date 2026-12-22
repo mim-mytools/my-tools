@@ -14,7 +14,7 @@ export default function ContestsPage() {
       <h1>グランプリ</h1>
       <p className="muted">
         毎月テーマ回替わりで開催。投票は無料ユーザーを含め誰でも可能。
-        エントリーは会員プラン（月額550円）の特典です。
+        公式杯は今だけ無料エントリーOK。ユーザー杯へのエントリーは会員プラン（月額550円）の特典です。
       </p>
 
       {contests.map((contest) => {
@@ -34,6 +34,9 @@ export default function ContestsPage() {
                 {contest.kind === "official" ? "公式杯" : "ユーザー杯"}
               </span>
               {contest.isSample && <span className="badge sample">サンプル</span>}
+              {contest.kind === "official" && contest.status === "open" && (
+                <span className="badge gold">今だけ無料エントリー</span>
+              )}
               {contest.status === "closed" && <span className="badge member">終了</span>}
             </div>
             <h2 style={{ margin: "10px 0 4px", fontSize: 18 }}>{contest.title}</h2>
@@ -111,9 +114,9 @@ export default function ContestsPage() {
                   </>
                 ) : alreadyEntered ? (
                   <p className="muted">エントリー済みです。結果をお楽しみに。</p>
-                ) : me.plan === "free" ? (
+                ) : me.plan === "free" && contest.kind !== "official" ? (
                   <div className="notice">
-                    エントリーは会員プランの特典です（決済接続は近日開始）。
+                    ユーザー杯へのエントリーは会員プランの特典です（決済接続は近日開始）。公式杯は今だけ無料でエントリーできます。
                     <Link href="/plans" style={{ textDecoration: "underline" }}>プランを見る</Link>
                   </div>
                 ) : myPosts.length === 0 ? (
@@ -122,6 +125,11 @@ export default function ContestsPage() {
                   </p>
                 ) : (
                   <>
+                    {contest.kind === "official" && (
+                      <div className="notice" style={{ marginBottom: 10 }}>
+                        公式杯は今だけ無料エントリーできます。
+                      </div>
+                    )}
                     <label htmlFor={`entry-${contest.id}`}>エントリーする自分の投稿</label>
                     <select id={`entry-${contest.id}`} defaultValue={myPosts[0].id}>
                       {myPosts.map((p) => (

@@ -126,7 +126,7 @@ export default function LoginPage() {
   return (
     <main className="page">
       <h1>{mode === "signup" ? "無料登録" : "ログイン"}</h1>
-      <p className="muted">閲覧・投稿・投票は無料です。グランプリへのエントリーは会員プラン（近日開始）で解放されます。</p>
+      <p className="muted">閲覧・投稿・投票は無料です。公式杯へのエントリーは今だけ無料、ユーザー杯へのエントリーは会員プラン（近日開始）で解放されます。</p>
       {!supabase && (
         <div className="notice" style={{ marginTop: 14 }}>
           現在はデモモードです（Supabase未接続）。登録内容はこの端末内にのみ保存されます。

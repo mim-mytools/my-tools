@@ -177,11 +177,27 @@ create policy "own vote" on public.contest_votes for all using (auth.uid() = use
 create policy "own block" on public.blocks for all using (auth.uid() = blocker_id) with check (auth.uid() = blocker_id);
 create policy "own report insert" on public.reports for insert with check (auth.uid() = reporter_id);
 
--- グランプリ：エントリーは会員（member/host）のみ、主催はHOSTのみ、公式杯は運営がダッシュボードから作成
-create policy "member entry insert" on public.contest_entries for insert
+-- グランプリ：公式杯は今だけ全ログインユーザーが無料エントリー可能、
+-- ユーザー杯は会員（member/host）のみ。主催はHOSTのみ、公式杯は運営がダッシュボードから作成
+create policy "entry insert" on public.contest_entries for insert
   with check (
     auth.uid() = user_id
-    and exists (select 1 from public.profiles pr where pr.id = auth.uid() and pr.plan in ('member', 'host'))
+    and exists (
+      select 1 from public.contests c
+      where c.id = contest_id
+        and c.status = 'open'
+        and (
+          c.kind = 'official'
+          or exists (
+            select 1 from public.profiles pr
+            where pr.id = auth.uid() and pr.plan in ('member', 'host')
+          )
+        )
+    )
+    and exists (
+      select 1 from public.posts p
+      where p.id = post_id and p.author_id = auth.uid()
+    )
   );
 create policy "host contest insert" on public.contests for insert
   with check (
