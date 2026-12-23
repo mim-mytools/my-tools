@@ -10,7 +10,9 @@ import FollowCounts from "@/components/FollowList";
 import { BadgeCollectionCard } from "@/components/BadgeChip";
 
 export default function MyPage() {
-  const { me, setMe, posts, saved, reposts } = useStore();
+  const { me, setMe, posts, saved, reposts, entries, deletePost } = useStore();
+  const [deletingId, setDeletingId] = useState("");
+  const [deleteError, setDeleteError] = useState("");
   const [tab, setTab] = useState<"posts" | "reposts">("posts");
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -253,7 +255,39 @@ export default function MyPage() {
             <Link href="/new" style={{ textDecoration: "underline" }}>最初の工具箱を投稿する</Link>
           </div>
         ) : (
-          myPosts.map((post) => <PostCard key={post.id} post={post} />)
+          <>
+            {deleteError && (
+              <p style={{ color: "#ff8a9b", fontSize: 13, padding: "8px 16px 0" }}>{deleteError}</p>
+            )}
+            {myPosts.map((post) => (
+              <div key={post.id}>
+                <PostCard post={post} />
+                {!post.isSample && (
+                  <div style={{ padding: "0 16px 12px", marginTop: -6 }}>
+                    <button
+                      className="action-btn"
+                      style={{ color: "#ff8a9b", fontSize: 13 }}
+                      disabled={deletingId === post.id}
+                      onClick={async () => {
+                        const entered = entries.some((e) => e.postId === post.id);
+                        const msg = entered
+                          ? `投稿「${post.title}」を削除しますか？元に戻せません。\nグランプリへのエントリーも一緒に取り消されます。`
+                          : `投稿「${post.title}」を削除しますか？元に戻せません。`;
+                        if (!confirm(msg)) return;
+                        setDeletingId(post.id);
+                        setDeleteError("");
+                        const ok = await deletePost(post.id);
+                        setDeletingId("");
+                        if (!ok) setDeleteError("削除に失敗しました。時間をおいて再度お試しください。");
+                      }}
+                    >
+                      {deletingId === post.id ? "削除中…" : "この投稿を削除する"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </>
         )
       ) : myReposts.length === 0 ? (
         <div className="empty">まだリポストがありません。気になる投稿の🔁ボタンでリポストできます。</div>

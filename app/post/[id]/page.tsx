@@ -2,6 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { PlanBadge, PostVisual, RepostButton } from "@/components/PostCard";
 import Avatar from "@/components/Avatar";
@@ -26,6 +27,9 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
   const [body, setBody] = useState("");
   const [imgIdx, setImgIdx] = useState(0);
   const [reported, setReported] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const router = useRouter();
 
   const post = posts.find((p) => p.id === id);
   if (!post) {
@@ -131,6 +135,37 @@ export default function PostDetailPage({ params }: { params: Promise<{ id: strin
                 );
               })}
             </>
+          )}
+
+          {isMine && !post.isSample && (
+            <div style={{ marginTop: 20 }}>
+              <button
+                className="action-btn"
+                style={{ color: "#ff8a9b" }}
+                disabled={deleting}
+                onClick={async () => {
+                  const entered = store.entries.some((e) => e.postId === post.id);
+                  const msg = entered
+                    ? "この投稿を削除しますか？元に戻せません。\nグランプリへのエントリーも一緒に取り消されます。"
+                    : "この投稿を削除しますか？元に戻せません。";
+                  if (!confirm(msg)) return;
+                  setDeleting(true);
+                  setDeleteError("");
+                  const ok = await store.deletePost(post.id);
+                  if (ok) {
+                    router.push("/me");
+                  } else {
+                    setDeleting(false);
+                    setDeleteError("削除に失敗しました。時間をおいて再度お試しください。");
+                  }
+                }}
+              >
+                {deleting ? "削除中…" : "この投稿を削除する"}
+              </button>
+              {deleteError && (
+                <p style={{ color: "#ff8a9b", fontSize: 13, marginTop: 8 }}>{deleteError}</p>
+              )}
+            </div>
           )}
 
           {me && !isMine && (

@@ -49,6 +49,7 @@ interface Store {
   toggleSave: (postId: string) => void;
   toggleFollow: (userId: string) => void;
   addPost: (post: Post) => void;
+  deletePost: (postId: string) => Promise<boolean>;
   addComment: (postId: string, body: string) => void;
   vote: (entryId: string) => void;
   enterContest: (contestId: string, postId: string) => void;
@@ -474,6 +475,48 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [me, persist]
   );
 
+  // 自分の投稿の削除。サンプル投稿は対象外。DB側はRLS「own post delete」
+  // （auth.uid() = author_id）で本人のみ削除可能。post_images / likes /
+  // saves / comments / contest_entries / reposts は外部キー on delete
+  // cascade で連動削除される（エントリー中の投稿を消すとエントリーも消える）。
+  const deletePost = useCallback(
+    async (postId: string): Promise<boolean> => {
+      if (!me || postId.startsWith("sample-")) return false;
+      const target = posts.find((p) => p.id === postId);
+      if (!target || target.authorId !== me.id || target.isSample) return false;
+      if (supabase) {
+        const { error } = await supabase
+          .from("posts")
+          .delete()
+          .eq("id", postId)
+          .eq("author_id", me.id);
+        if (error) return false;
+      }
+      setPosts((prev) => {
+        const next = prev.filter((p) => p.id !== postId);
+        persist({ myPosts: next.filter((p) => !p.isSample) });
+        return next;
+      });
+      setComments((prev) => prev.filter((c) => c.postId !== postId));
+      setEntries((prev) => prev.filter((e) => e.postId !== postId));
+      setReposts((prev) => prev.filter((r) => r.postId !== postId));
+      setLiked((prev) => {
+        const next = new Set(prev);
+        next.delete(postId);
+        persist({ liked: [...next] });
+        return next;
+      });
+      setSaved((prev) => {
+        const next = new Set(prev);
+        next.delete(postId);
+        persist({ saved: [...next] });
+        return next;
+      });
+      return true;
+    },
+    [me, posts, persist]
+  );
+
   const addComment = useCallback(
     (postId: string, body: string) => {
       if (!me) return;
@@ -617,11 +660,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           .filter((e) => e.followeeId === userId)
           .map((e) => profiles.find((p) => p.id === e.followerId))
           .filter((p): p is Profile => !!p),
-      setMe, toggleLike, toggleSave, toggleFollow, addPost, addComment,
+      setMe, toggleLike, toggleSave, toggleFollow, addPost, deletePost, addComment,
       vote, enterContest, closeContest, addContest, report, block,
     }),
     [profiles, posts, comments, contests, entries, announcements, reposts, reposted, me, liked, saved, following, followEdges, votedEntryIds, blocked,
-     setMe, toggleLike, toggleSave, toggleFollow, toggleRepost, addPost, addComment, vote, enterContest, closeContest, addContest, report, block]
+     setMe, toggleLike, toggleSave, toggleFollow, toggleRepost, addPost, deletePost, addComment, vote, enterContest, closeContest, addContest, report, block]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
