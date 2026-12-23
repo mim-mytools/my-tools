@@ -312,7 +312,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ...prev.filter((p) => p.isSample),
           ]);
         }
-        if (ps?.length) {
+        // DB取得に成功したら0件でもDBを正とする（localStorageに残った
+        // 仮IDの投稿が「幽霊投稿」として表示され続けるのを防ぐ）
+        if (ps) {
           setPosts((prev) => [
             ...ps.map((r: Record<string, unknown>) => ({
               id: String(r.id), authorId: String(r.author_id),
@@ -444,7 +446,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (post: Post) => {
       setPosts((prev) => {
         const next = [post, ...prev];
-        persist({ myPosts: next.filter((p) => !p.isSample) });
+        persist({ myPosts: next.filter((p) => !p.isSample && p.authorId === post.authorId) });
         return next;
       });
       if (supabase && me) {
@@ -461,7 +463,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             // ローカル仮IDをDBのIDに差し替える（でないと自分の新規投稿への
             // いいね・コメント・エントリーが外部キー違反で保存できない）
             const dbId = String(data.id);
-            setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, id: dbId } : p)));
+            setPosts((prev) => {
+              const next = prev.map((p) => (p.id === post.id ? { ...p, id: dbId } : p));
+              // localStorage側もDBのIDに差し替える（仮IDが残ると
+              // 再読み込み後にDBに無い「幽霊投稿」として復活する）
+              persist({ myPosts: next.filter((p) => !p.isSample && p.authorId === me.id) });
+              return next;
+            });
             const dbImages = post.images.filter((u) => u.startsWith("http"));
             if (dbImages.length) {
               await supabase.from("post_images").insert(
@@ -484,17 +492,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!me || postId.startsWith("sample-")) return false;
       const target = posts.find((p) => p.id === postId);
       if (!target || target.authorId !== me.id || target.isSample) return false;
-      if (supabase) {
-        const { error } = await supabase
+      // DBに保存されなかった投稿は仮ID（post-<timestamp>）のまま
+      // localStorageにだけ残る。これをuuid列に投げると型エラーになるため、
+      // 仮IDの投稿はローカルから消すだけで完了とする。
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId);
+      if (supabase && isUuid) {
+        const { data, error } = await supabase
           .from("posts")
           .delete()
           .eq("id", postId)
-          .eq("author_id", me.id);
-        if (error) return false;
+          .eq("author_id", me.id)
+          .select("id");
+        if (error) {
+          console.error("deletePost failed", error);
+          return false;
+        }
+        if (!data?.length) {
+          // 1行も消えていない。DBに既に無いならローカル掃除で完了、
+          // DBに残っているならRLS等で消せていないので失敗として扱う。
+          const { data: exists } = await supabase
+            .from("posts")
+            .select("id")
+            .eq("id", postId)
+            .maybeSingle();
+          if (exists) return false;
+        }
       }
       setPosts((prev) => {
         const next = prev.filter((p) => p.id !== postId);
-        persist({ myPosts: next.filter((p) => !p.isSample) });
+        persist({ myPosts: next.filter((p) => !p.isSample && p.authorId === me.id) });
         return next;
       });
       setComments((prev) => prev.filter((c) => c.postId !== postId));
