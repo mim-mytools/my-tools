@@ -1,4 +1,4 @@
-import type { Announcement, Comment, Contest, ContestEntry, FollowEdge, Post, Profile, Repost } from "./types";
+import type { Announcement, Comment, FollowEdge, Post, Profile, Repost } from "./types";
 
 export const SAMPLE_PROFILES: Profile[] = [
   { id: "sample-kenji", name: "ケンジ", job: "自動車整備士", bio: "整備士歴12年。Snap-on中心に10年かけて揃えた相棒です。", plan: "member", badges: ["FOUNDING MEMBER", "WIN:official:R3:crown:第0回 工具箱1段目グランプリ", "WIN:user:R1:trophy:ケンジ杯 ワンオフ工具グランプリ", "WIN:official:R5:star:第0回 全国工具箱グランプリ"], displayBadges: ["WIN:official:R3:crown:第0回 工具箱1段目グランプリ", "FOUNDING MEMBER"], isSample: true },
@@ -84,30 +84,6 @@ export const SAMPLE_COMMENTS: Comment[] = [
   { id: "sample-c1", postId: "sample-post-1", authorId: "sample-taro", body: "1段目の並び、美しいですね。ソケットの順番真似させてください。", createdAt: "2026-12-20T10:00:00+09:00" },
   { id: "sample-c2", postId: "sample-post-1", authorId: "sample-mika", body: "F80の首振り、やっぱり使いやすいですか？買い替え検討中です。", createdAt: "2026-12-20T11:30:00+09:00" },
   { id: "sample-c3", postId: "sample-post-2", authorId: "sample-kenji", body: "欠品が一目で分かるの、現場では本当に大事ですよね。", createdAt: "2026-12-21T13:00:00+09:00" },
-];
-
-export const SAMPLE_CONTESTS: Contest[] = [
-  {
-    id: "sample-contest-1",
-    title: "第1回 工具箱1段目グランプリ",
-    theme: "あなたの工具箱の1段目を見せてください",
-    kind: "official", hostName: "MiM公式", hostId: "official",
-    deadline: "2027-01-31", status: "open", rewardBadge: "crown", isSample: true,
-  },
-  {
-    id: "sample-contest-2",
-    title: "ケンジ杯 ワンオフ工具グランプリ",
-    theme: "自作・改造した一本自慢",
-    kind: "user", hostName: "ケンジ", hostId: "sample-kenji",
-    deadline: "2027-01-15", status: "open", isSample: true,
-  },
-];
-
-export const SAMPLE_ENTRIES: ContestEntry[] = [
-  { id: "sample-e1", contestId: "sample-contest-1", postId: "sample-post-1", userId: "sample-kenji", votes: 42 },
-  { id: "sample-e2", contestId: "sample-contest-1", postId: "sample-post-2", userId: "sample-taro", votes: 35 },
-  { id: "sample-e3", contestId: "sample-contest-1", postId: "sample-post-3", userId: "sample-mika", votes: 21 },
-  { id: "sample-e4", contestId: "sample-contest-2", postId: "sample-post-5", userId: "sample-kenji", votes: 18 },
 ];
 
 export const SAMPLE_FOLLOWS: FollowEdge[] = [

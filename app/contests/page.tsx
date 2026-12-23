@@ -41,6 +41,10 @@ export default function ContestsPage() {
         公式杯は今だけ無料エントリーOK。ユーザー杯へのエントリーは会員プラン（月額550円）の特典です。優勝特典はプロフィールに残る優勝バッジです。
       </p>
 
+      {contests.length === 0 && (
+        <p className="muted" style={{ marginTop: 18 }}>現在開催中のグランプリはありません。</p>
+      )}
+
       {contests.map((contest) => {
         const contestEntries = entries
           .filter((e) => e.contestId === contest.id)
@@ -57,7 +61,6 @@ export default function ContestsPage() {
               <span className={`badge ${contest.kind === "official" ? "gold" : "silver"}`}>
                 {contest.kind === "official" ? "公式杯" : "ユーザー杯"}
               </span>
-              {contest.isSample && <span className="badge sample">サンプル</span>}
               {contest.kind === "official" && contest.status === "open" && (
                 <span className="badge gold">今だけ無料エントリー</span>
               )}

@@ -13,8 +13,6 @@ import type { Announcement, Comment, Contest, ContestEntry, FollowEdge, Post, Pr
 import {
   SAMPLE_ANNOUNCEMENTS,
   SAMPLE_COMMENTS,
-  SAMPLE_CONTESTS,
-  SAMPLE_ENTRIES,
   SAMPLE_FOLLOWS,
   SAMPLE_POSTS,
   SAMPLE_PROFILES,
@@ -67,8 +65,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [profiles, setProfiles] = useState<Profile[]>(SAMPLE_PROFILES);
   const [posts, setPosts] = useState<Post[]>(SAMPLE_POSTS);
   const [comments, setComments] = useState<Comment[]>(SAMPLE_COMMENTS);
-  const [contests, setContests] = useState<Contest[]>(SAMPLE_CONTESTS);
-  const [entries, setEntries] = useState<ContestEntry[]>(SAMPLE_ENTRIES);
+  const [contests, setContests] = useState<Contest[]>([]);
+  const [entries, setEntries] = useState<ContestEntry[]>([]);
   // Supabase接続時は実データ取得まで非表示（マイグレーション未適用時の
   // サンプルお知らせのちらつき・誤表示を防ぐ）。サンプルモードのみ初期表示
   const [announcements, setAnnouncements] = useState<Announcement[]>(
@@ -239,13 +237,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             const k = String(v.entry_id);
             voteCounts.set(k, (voteCounts.get(k) ?? 0) + 1);
           });
-          setEntries((prev) => [
-            ...ens.map((r: Record<string, unknown>) => ({
+          setEntries(
+            ens.map((r: Record<string, unknown>) => ({
               id: String(r.id), contestId: String(r.contest_id), postId: String(r.post_id),
               userId: String(r.user_id), votes: voteCounts.get(String(r.id)) ?? 0,
-            })),
-            ...prev.filter((e) => e.id.startsWith("sample-")),
-          ]);
+            }))
+          );
         }
         // 自分のいいね・保存・投票済みをDB値で最新化
         try {
@@ -330,18 +327,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ...prev.filter((p) => p.isSample),
           ]);
         }
-        if (cs?.length) {
-          setContests((prev) => [
-            ...cs.map((r: Record<string, unknown>) => ({
+        // グランプリは実データのみ（サンプルは廃止）。DB取得成功時は
+        // 0件でもDBを正とする
+        if (cs) {
+          setContests(
+            cs.map((r: Record<string, unknown>) => ({
               id: String(r.id), title: String(r.title ?? ""), theme: String(r.theme ?? ""),
               kind: (r.kind as Contest["kind"]) ?? "official",
               hostName: String(r.host_name ?? ""), hostId: String(r.host_id ?? ""),
               deadline: String(r.deadline ?? ""),
               status: (r.status as Contest["status"]) ?? "open",
               rewardBadge: r.reward_badge ? String(r.reward_badge) : undefined,
-            })),
-            ...prev.filter((c) => c.isSample),
-          ]);
+            }))
+          );
         }
       } catch {
         /* サンプル表示のまま */

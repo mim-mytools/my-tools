@@ -137,7 +137,7 @@ export default function AdminPage() {
     { label: "登録ユーザー", value: realProfiles.length },
     { label: "投稿", value: realPosts.length },
     { label: "会員（member+host）", value: realProfiles.filter((p) => p.plan !== "free").length },
-    { label: "開催中グランプリ", value: contests.filter((c) => c.status === "open" && !c.isSample).length },
+    { label: "開催中グランプリ", value: contests.filter((c) => c.status === "open").length },
     { label: "未対応通報", value: reports.length },
   ];
 
@@ -414,7 +414,6 @@ export default function AdminPage() {
               <span className={`badge ${contest.kind === "official" ? "gold" : "silver"}`} style={{ marginLeft: 0 }}>
                 {contest.kind === "official" ? "公式杯" : "ユーザー杯"}
               </span>
-              {contest.isSample && <span className="badge sample">サンプル</span>}
               <span className="badge member">{contest.status === "open" ? "開催中" : "終了"}</span>
             </div>
             <div style={{ fontWeight: 700, marginTop: 8 }}>{contest.title}</div>
